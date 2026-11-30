@@ -37,6 +37,10 @@ the package for per-participant C4 output (``output_level.run_context`` /
 writes a per-participant partial (``output_level.participant_partial``). A config without
 the key predates phase D and runs per episode.
 
+Exposure windows: a task with a windows table (``app.exposure_windows``) converts the
+cohort cut to the windows (``exposure_windows.pipeline_csv``) instead of ``input.csv``;
+everything else in a run is the same.
+
 Logs and status carry step names, counts, exit codes and cache keys, never a
 cohort value. When the cohort's dates cannot be parsed, the ``csv_to_parquet
 failed: ...`` log line and the ``input conversion failed: ...`` status message keep
@@ -55,7 +59,7 @@ from pathlib import Path
 from typing import Any
 
 import app.config
-from app import output_level, pipeline_workers
+from app import exposure_windows, output_level, pipeline_workers
 from spacescans import catalog, cohort
 from spacescans.orchestrate import (
     LOG_CACHE_CHECK_FAILED,
@@ -366,7 +370,9 @@ def _run_locked(experiment: str, task_dir: Path, variables: Sequence[str] | None
     status.begin([s.name for s in steps])
 
     try:
-        cohort.to_pipeline_parquet(task_dir / "input.csv", task_dir / "input.parquet",
+        # input.csv, or for a task with exposure windows the cohort cut to them
+        cohort.to_pipeline_parquet(exposure_windows.pipeline_csv(task_dir),
+                                   task_dir / "input.parquet",
                                    variant=recipe.cohort_variant, pid_as_str=False)
     except Exception as exc:  # noqa: BLE001 - the runner reports any conversion error
         # 0.2.7 raised app.cohort_dates' plain ValueError here; the package raises its

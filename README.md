@@ -4,6 +4,10 @@ Web application for SPACESCANS, which links time-referenced geolocation data
 (location episodes) to the spatial and contextual exposome: browse the
 ontology-organized exposure catalog, add your own datasets, upload a cohort of
 location episodes, check its coverage, run the linkage and inspect the results.
+A result has one row per participant (the default), one per location episode,
+or, with a table of exposure windows uploaded next to the cohort (a participant,
+a window label, a start and an end date: each trimester of a pregnancy, a
+calendar year), one per participant and window.
 
 The same setup runs on macOS, Windows, and Linux — everything runs inside
 Docker containers, so there is nothing OS-specific to configure.

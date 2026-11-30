@@ -317,6 +317,8 @@ def _attach_variables(meta: dict, task_dir: Path) -> None:
         ids, list) else []
     if (task_dir / "output" / "result.csv").exists():
         meta["result_level"] = output_level.result_level(task_dir)
+        # participants, episodes, or windows (a result with one row per participant and window)
+        meta["result_row_unit"] = output_level.result_row_unit(task_dir)
 
 
 # #3: a not_started task left untouched this long is "stale" — surfaced to the
@@ -485,12 +487,48 @@ def save_upload(task_id: str, file_content: bytes, filename: str) -> dict:
         "date_range": date_range,
         "filename": filename,
     }
+    # Exposure windows were checked against the cohort they were uploaded with: a new
+    # cohort drops them, and the user uploads them again.
+    from app import exposure_windows  # noqa: PLC0415
+
+    exposure_windows.remove(task_dir)
     # Update meta
     meta_path = task_dir / "meta.json"
     meta = json.loads(meta_path.read_text())
     meta["data_summary"] = summary
+    meta["windows_summary"] = None
     meta_path.write_text(json.dumps(meta, indent=2))
     return summary
+
+
+def save_windows(task_id: str, file_content: bytes, filename: str) -> dict:
+    """Store an uploaded exposure-windows table for the task and record its summary.
+
+    Raises ``exposure_windows.WindowsTaskError`` (a ValueError) when the table cannot be
+    used; the task's earlier table and summary are kept then.
+    """
+    from app import exposure_windows  # noqa: PLC0415
+
+    task_dir = app.config.settings.TASKS_DIR / f"task-{task_id}"
+    summary = exposure_windows.save_upload(task_dir, file_content, filename)
+    meta_path = task_dir / "meta.json"
+    meta = json.loads(meta_path.read_text())
+    meta["windows_summary"] = summary
+    meta_path.write_text(json.dumps(meta, indent=2))
+    return summary
+
+
+def delete_windows(task_id: str) -> bool:
+    """Remove the task's exposure-windows table. False when it had none."""
+    from app import exposure_windows  # noqa: PLC0415
+
+    task_dir = app.config.settings.TASKS_DIR / f"task-{task_id}"
+    removed = exposure_windows.remove(task_dir)
+    meta_path = task_dir / "meta.json"
+    meta = json.loads(meta_path.read_text())
+    meta["windows_summary"] = None
+    meta_path.write_text(json.dumps(meta, indent=2))
+    return removed
 
 def save_config(task_id: str, config: dict):
     task_dir = app.config.settings.TASKS_DIR / f"task-{task_id}"

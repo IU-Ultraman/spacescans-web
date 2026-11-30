@@ -115,6 +115,23 @@ def dispatch(task_id_or_dir: str) -> dict:
                       message=output_level.unsupported_message())
         return {"task_id": task_dir.name, "failed": list(by_exp)}
 
+    # Exposure windows: cut the cohort to the task's windows before any runner starts (the
+    # runners then read that cut cohort); a task without windows clears what an earlier run
+    # left. A table that no longer fits the task fails here, with the reason.
+    from app import exposure_windows
+    try:
+        value_columns: list[str] = []
+        for var_key in selected:
+            try:
+                value_columns += list(variable_registry.get_variable(
+                    var_key, task_dir=task_dir).get("value_cols") or [])
+            except KeyError:
+                continue
+        exposure_windows.prepare(task_dir, level=level, value_columns=value_columns)
+    except exposure_windows.WindowsTaskError as exc:
+        _write_status(task_dir, status="error", progress=0.0, message=str(exc))
+        return {"task_id": task_dir.name, "failed": list(by_exp)}
+
     # Seed each experiment slot with its plan()'s step names + progress=0.0
     # so _derive_flat_fields produces a real top-level steps[] / progress.
     # Sprint 3 final-review fix (BLOCKER): previously we wrote only

@@ -65,6 +65,28 @@ PID_ROW = {
 }
 
 
+#: The key columns of a result with exposure windows: one row per participant and window.
+PID_ROW_WINDOWS = {
+    "feature_name": "pid",
+    "short_description": "Participant identifier",
+    "detailed_description": (
+        "The participant id from the uploaded windows table. One row per participant and "
+        "window, in the order of the windows table. Each exposure value is the mean over the "
+        "participant's location episodes and source periods within that window, weighted by "
+        "the days that contributed a value for that variable; it is missing when no day "
+        "contributed."
+    ),
+}
+WINDOW_ROW = {
+    "feature_name": "window",
+    "short_description": "Exposure window label",
+    "detailed_description": (
+        "The label of the exposure window from the uploaded windows table. The window's first "
+        "and last day are in that table, under the same participant id and label."
+    ),
+}
+
+
 def _custom_columns(config: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     """Result column -> the custom definition it comes from (value columns no shipped
     variable of the selection also produces; a shipped column keeps its description)."""
@@ -92,7 +114,7 @@ def _custom_columns(config: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
 
 
 def write_csv(columns: list[str], out_path: Path, *, level: str | None = None,
-              config: Mapping[str, Any] | None = None) -> Path:
+              config: Mapping[str, Any] | None = None, windows: bool = False) -> Path:
     """Write the dictionary for `columns`. Always writes a header, even when
     no column matched, so downstream code can read the file unconditionally.
 
@@ -100,7 +122,9 @@ def write_csv(columns: list[str], out_path: Path, *, level: str | None = None,
     of every run before phase D). With them (the merge step): the participant
     table's ``pid`` row first at participant level, the shipped columns from the
     catalog's dictionary, and the task's custom columns from their own
-    definitions (label, description, unit), all in result column order.
+    definitions (label, description, unit), all in result column order. ``windows``
+    (a result with one row per participant and window): the ``pid`` row says so and
+    the ``window`` label column gets a row.
     """
     if level is None and config is None:
         return write_feature_csv(columns, out_path)
@@ -111,7 +135,9 @@ def write_csv(columns: list[str], out_path: Path, *, level: str | None = None,
     rows: list[dict[str, str]] = []
     for col in columns:
         if col == "pid" and level == "participant":
-            rows.append(dict(PID_ROW))
+            rows.append(dict(PID_ROW_WINDOWS if windows else PID_ROW))
+        elif col == "window" and windows:
+            rows.append(dict(WINDOW_ROW))
         elif col in custom:
             rows.extend(custom_rows(custom[col], [col]))
         elif col in shipped:

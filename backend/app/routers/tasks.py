@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from app.auth import get_current_user
-from app import custom_exposomes, datasets, output_level, task_manager
+from app import custom_exposomes, datasets, exposure_windows, output_level, task_manager
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -107,10 +107,50 @@ async def upload_file(task_id: str, file: UploadFile = File(...), user: dict = D
         raise HTTPException(status_code=400, detail=str(e))
     return summary
 
+@router.post("/{task_id}/windows")
+async def upload_windows(task_id: str, file: UploadFile = File(...),
+                         user: dict = Depends(get_current_user)):
+    """Upload the task's exposure windows: a CSV with pid, window, startDate, endDate, one row
+    per participant and window. The result then has one row per window row. Checked against
+    the cohort already uploaded; a table that cannot be used is a 400 naming row numbers."""
+    _verify_ownership(task_id, user)
+    if not (file.filename or "").lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files are accepted")
+    max_bytes = 100 * 1024 * 1024
+    parts: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(status_code=413, detail="File exceeds 100MB limit")
+        parts.append(chunk)
+    try:
+        return task_manager.save_windows(task_id, b"".join(parts), file.filename)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/{task_id}/windows")
+def delete_windows(task_id: str, user: dict = Depends(get_current_user)):
+    _verify_ownership(task_id, user)
+    if not task_manager.delete_windows(task_id):
+        raise HTTPException(status_code=404, detail="This task has no exposure windows")
+    return {"status": "removed"}
+
+
 @router.put("/{task_id}/config")
 def save_config(task_id: str, config: ConfigRequest, user: dict = Depends(get_current_user)):
     _verify_ownership(task_id, user)
     payload = config.model_dump(exclude_none=True)
+    if (payload.get("output_level") == output_level.EPISODE
+            and exposure_windows.has_windows(task_manager._task_dir(task_id))):
+        raise HTTPException(
+            status_code=400,
+            detail=("exposure windows give one row per participant and window; choose "
+                    "participant-level output, or remove the windows file"))
     # Resolve the custom datasets of the selection — by id (custom_datasets) or
     # by their custom_<id> keys in variables — against what THIS caller may see
     # (their own datasets and the ones shared with the deployment) and snapshot
@@ -226,17 +266,20 @@ _TEXT_DTYPES = {"pid": "string", "state_fips": "string", "county_fips": "string"
 def _read_result(result_path):
     import pandas as pd  # noqa: PLC0415 - pandas is heavy; defer until needed
 
-    return pd.read_csv(result_path, dtype=_TEXT_DTYPES)
+    # A windows result's label column is text too ("2017" is a label, not a number).
+    keys = output_level.result_key_columns(result_path.parent.parent)
+    return pd.read_csv(result_path, dtype={**_TEXT_DTYPES, **{k: "string" for k in keys}})
 
 
 def _exposure_columns(task_id: str, columns: list[str], level: str) -> list[str]:
     """result.csv columns that are linked values: at participant level every column
-    but pid; at episode level not the cohort's own columns (input.csv's header) and
-    not an id/geocode column."""
+    but the key columns (pid, and window for a windows result); at episode level not
+    the cohort's own columns (input.csv's header) and not an id/geocode column."""
     import pandas as pd  # noqa: PLC0415
 
     if level == output_level.PARTICIPANT:
-        return [c for c in columns if c != "pid"]
+        keys = set(output_level.result_key_columns(task_manager._task_dir(task_id))) | {"pid"}
+        return [c for c in columns if c not in keys]
     input_csv = task_manager._task_dir(task_id) / "input.csv"
     cohort_cols: set[str] = set()
     if input_csv.exists():
@@ -259,7 +302,8 @@ def preview_results(
     Response shape:
       {
         level: "participant" | "episode",   # what one row is (phase D)
-        row_unit: "participants" | "episodes",
+        row_unit: "participants" | "episodes" | "windows",   # windows: one row per
+                                            # participant and exposure window
         linkage: {column: {linked, total, rate_pct}},   # exposure columns, at the
                                                        # level of the table
         columns: [str, ...],
@@ -327,7 +371,7 @@ def preview_results(
 
     return {
         "level": level,
-        "row_unit": output_level.ROW_UNIT[level],
+        "row_unit": output_level.result_row_unit(result_path.parent.parent),
         "columns": list(df.columns),
         "rows": rows,
         "total_rows": max(total_rows, 0),
@@ -369,9 +413,10 @@ def results_histogram(
             return None
         return round(float(v), 6)
 
+    keys = set(output_level.result_key_columns(result_path.parent.parent))
     histograms: list[dict] = []
     for col in df.columns:
-        if col in task_manager.INPUT_COLS:
+        if col in task_manager.INPUT_COLS or col in keys:
             continue
         series = df[col]
         if not pd.api.types.is_numeric_dtype(series):
@@ -390,7 +435,7 @@ def results_histogram(
         })
 
     return {"histograms": histograms, "level": level,
-            "row_unit": output_level.ROW_UNIT[level]}
+            "row_unit": output_level.result_row_unit(result_path.parent.parent)}
 
 
 @router.get("/{task_id}/results/geo")
@@ -426,7 +471,7 @@ def results_geo(
     df = _read_result(result_path)
     if value_col not in df.columns:
         raise HTTPException(status_code=400, detail=f"Unknown column: {value_col}")
-    if value_col in task_manager.INPUT_COLS:
+    if value_col in task_manager.INPUT_COLS or value_col in output_level.result_key_columns(task_dir):
         raise HTTPException(
             status_code=400,
             detail=f"Column is input, not exposure: {value_col}",
@@ -434,7 +479,7 @@ def results_geo(
     if not pd.api.types.is_numeric_dtype(df[value_col]):
         raise HTTPException(status_code=400, detail=f"Column is not numeric: {value_col}")
 
-    extra = {"level": level, "row_unit": output_level.ROW_UNIT[level]}
+    extra = {"level": level, "row_unit": output_level.result_row_unit(task_dir)}
     if level == output_level.PARTICIPANT:
         extra["state_rule"] = "longest_episode"
         try:

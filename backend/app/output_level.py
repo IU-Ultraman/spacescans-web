@@ -41,6 +41,14 @@ Participant ids
 Rows without a participant id (a blank ``pid``) belong to no participant: the participant
 table leaves them out, and the merge logs how many (:func:`blank_id_rows`).
 
+Exposure windows
+    A task with a windows table (``app.exposure_windows``) runs at participant level on the
+    cohort cut to the windows, with one key per window row in place of the participant id:
+    the ids this module reads are those of that cut cohort (``exposure_windows.pipeline_csv``),
+    and the merge turns the keys back into ``pid`` and ``window``. ``result_meta.json`` then
+    says ``row_unit: windows`` and ``key_columns: [pid, window]`` (:func:`result_row_unit`,
+    :func:`result_key_columns`); the level stays ``participant``.
+
 Nothing here logs or returns a cohort value (an id, a date, a coordinate): messages carry
 counts, step names and file names only.
 """
@@ -142,8 +150,14 @@ def result_level(task_dir: Path) -> str:
 
 
 def write_result_meta(task_dir: Path, *, level: str, rows: int,
-                      experiments: Sequence[str]) -> Path:
-    """Write ``output/result_meta.json`` atomically (after result.csv)."""
+                      experiments: Sequence[str],
+                      windows: Mapping[str, Any] | None = None) -> Path:
+    """Write ``output/result_meta.json`` atomically (after result.csv).
+
+    ``windows`` (the counts of the cut, ``exposure_windows.stats``) marks a result with one
+    row per participant and window: ``row_unit`` is then ``windows`` and ``key_columns``
+    ``pid`` and ``window``.
+    """
     level = normalize(level)
     out = _output_dir(task_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -155,10 +169,39 @@ def write_result_meta(task_dir: Path, *, level: str, rows: int,
         "experiments": list(experiments),
         "written_at": datetime.now(timezone.utc).isoformat(),
     }
+    if windows is not None:
+        from app import exposure_windows
+
+        meta["row_unit"] = exposure_windows.ROW_UNIT
+        meta["key_columns"] = list(exposure_windows.KEY_COLUMNS)
+        meta["windows"] = dict(windows)
     tmp = out / (RESULT_META + ".tmp")
     tmp.write_text(json.dumps(meta, indent=2))
     os.replace(tmp, out / RESULT_META)
     return out / RESULT_META
+
+
+def result_row_unit(task_dir: Path) -> str:
+    """What one row of the task's ``result.csv`` is: participants, episodes or windows."""
+    meta = read_result_meta(task_dir) or {}
+    from app import exposure_windows
+
+    if meta.get("row_unit") == exposure_windows.ROW_UNIT:
+        return exposure_windows.ROW_UNIT
+    return ROW_UNIT[result_level(task_dir)]
+
+
+def result_key_columns(task_dir: Path) -> tuple[str, ...]:
+    """The columns of a participant-level ``result.csv`` that identify a row, not exposures:
+    ``pid``, and ``window`` for a windows result. Empty at episode level (there the cohort's
+    own columns are the non-exposure columns)."""
+    if result_level(task_dir) != PARTICIPANT:
+        return ()
+    meta = read_result_meta(task_dir) or {}
+    keys = meta.get("key_columns")
+    if isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys):
+        return tuple(keys)
+    return ("pid",)
 
 
 def clear_result_meta(task_dir: Path) -> None:
@@ -321,10 +364,14 @@ def _canon(value: Any) -> str | None:
 
 
 def _cohort_ids(task_dir: Path) -> "Any":
-    """The cohort's id column from ``input.csv`` as text (``pid``, or a legacy ``PATID``)."""
+    """The id column of the cohort the pipeline read, as text (``pid``, or a legacy ``PATID``):
+    ``input.csv``, or for a task with exposure windows the cut cohort, whose ids are the
+    window keys."""
     import pandas as pd
 
-    path = Path(task_dir) / "input.csv"
+    from app import exposure_windows
+
+    path = exposure_windows.pipeline_csv(task_dir)
     header = pd.read_csv(path, nrows=0).columns.tolist()
     id_col = next((c for c in _ID_COLUMNS if c in header), None)
     if id_col is None:

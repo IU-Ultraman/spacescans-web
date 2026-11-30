@@ -22,7 +22,7 @@ from pathlib import Path
 
 from spacescans.orchestrate import merge as _merge
 
-from app import feature_dictionary, output_level, variable_registry
+from app import exposure_windows, feature_dictionary, output_level, variable_registry
 
 
 def _emit_log_warning(task_dir: Path, **fields) -> None:
@@ -141,15 +141,22 @@ def fan_in(task_dir: Path, experiment_keys: list[str]) -> Path:
     per-runner result_<key>.csv partials keep it, since the joins need it.
 
     Participant level: the cohort's participants (first appearance) left-joined
-    on pid to each partial (``output_level.participant_fan_in``).
+    on pid to each partial (``output_level.participant_fan_in``). For a task with
+    exposure windows the "participants" are the window keys of the cut cohort, and
+    the table is then keyed back to ``pid`` and ``window``, one row per row of the
+    windows table (``exposure_windows.collapse_result``).
     """
     task_dir = Path(task_dir)
     config = _task_config(task_dir)
     level = output_level.of_config(config)
     output_level.clear_result_meta(task_dir)
+    windows = None
     if level == output_level.PARTICIPANT:
         df = output_level.participant_fan_in(task_dir, experiment_keys)
         df = _order_participant_columns(df, config, task_dir)   # request order (R1-F6)
+        windows = exposure_windows.stats(task_dir)
+        if windows is not None:
+            df = exposure_windows.collapse_result(task_dir, df)
         blank = output_level.blank_id_rows(task_dir)
         if blank:
             _emit_log_warning(
@@ -165,8 +172,8 @@ def fan_in(task_dir: Path, experiment_keys: list[str]) -> Path:
     # next to the results it documents (see app/feature_dictionary.py).
     feature_dictionary.write_csv(
         list(df.columns), task_dir / "output" / "feature_dictionary.csv",
-        level=level, config=config,
+        level=level, config=config, windows=windows is not None,
     )
     output_level.write_result_meta(task_dir, level=level, rows=len(df),
-                                   experiments=list(experiment_keys))
+                                   experiments=list(experiment_keys), windows=windows)
     return out_path
