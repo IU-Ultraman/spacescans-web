@@ -11,7 +11,7 @@ import {
   type ResultsPreview,
 } from "@/lib/api";
 import { catalogVariableKeys } from "@/lib/datasets";
-import { INPUT_COLUMNS } from "@/lib/result-columns";
+import { isExposureColumn } from "@/lib/result-columns";
 import { useColumnMeta } from "@/lib/use-column-meta";
 import { useVariableCatalog } from "@/lib/use-variable-catalog";
 import {
@@ -181,8 +181,9 @@ export default function TaskResultsPage() {
     return v.toFixed(4);
   }
 
-  // INPUT_COLUMNS imported from @/lib/result-columns (shared with backend
-  // task_manager.INPUT_COLS via convention).
+  // isExposureColumn (@/lib/result-columns) hides the cohort's own columns
+  // (shared with backend task_manager.INPUT_COLS via convention) and the
+  // result's key columns, e.g. the window label of a windows result.
 
   async function handleDownload(file?: string) {
     setDownloadError(null);
@@ -237,7 +238,7 @@ export default function TaskResultsPage() {
   // episode-level result) or from the task; otherwise not claimed.
   const levelKnown = preview !== null || isOutputLevel(task.output_level);
   const exposureSummary =
-    preview?.summary?.filter((c) => !INPUT_COLUMNS.has(c.name)) ?? [];
+    preview?.summary?.filter((c) => isExposureColumn(c.name, preview.key_columns)) ?? [];
   const hasExposureCols = exposureSummary.length > 0;
   const hasNumericExposure = exposureSummary.some((c) => c.dtype === "numeric");
 
@@ -412,7 +413,7 @@ export default function TaskResultsPage() {
 
       {/* Summary stats section — exposure columns only */}
       {(() => {
-        const exposureCols = preview?.summary?.filter((c) => !INPUT_COLUMNS.has(c.name)) ?? [];
+        const exposureCols = preview?.summary?.filter((c) => isExposureColumn(c.name, preview.key_columns)) ?? [];
         if (!preview || exposureCols.length === 0) return null;
         return (
         <div className="rounded-lg border bg-card p-6 shadow-sm">

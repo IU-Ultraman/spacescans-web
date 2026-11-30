@@ -355,6 +355,9 @@ export interface ResultsPreview {
   level?: OutputLevel;
   /** "windows" for a result with one row per participant and exposure window. */
   row_unit?: "participants" | "episodes" | "windows";
+  /** Participant level: the columns that identify a row and are not exposures
+   *  (`pid`; `pid` and `window` for a windows result). Empty at episode level. */
+  key_columns?: string[];
   columns: string[];
   rows: (string | number | null)[][];
   total_rows: number;

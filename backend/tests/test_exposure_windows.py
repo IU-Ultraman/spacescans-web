@@ -355,19 +355,22 @@ def test_config_refuses_episode_level_while_windows_are_uploaded(api):
     assert api.put(f"/api/tasks/{task_id}/config", json=base).status_code == 200
 
 
-def _finished_windows_task(tmp_path, result: str):
+def _finished_windows_task(tmp_path, result: str, *, windows: bool = True,
+                           level: str = "participant"):
+    """A finished task with ``result`` as its result.csv: a windows result unless told otherwise."""
     from app import task_manager
 
-    meta = task_manager.create_task(1, f"done-{len(result)}")
+    meta = task_manager.create_task(1, f"done-{len(result)}-{windows}-{level}")
     task_dir = tmp_path / "tasks" / f"task-{meta['id']}"
     (task_dir / "input.csv").write_text(COHORT)
     (task_dir / "config.json").write_text(json.dumps({
-        "variables": ["ndi", "walkability"], "output_level": "participant",
+        "variables": ["ndi", "walkability"], "output_level": level,
         "buffer": {"shape": "circle", "size": 270, "raster_res_m": 25}}))
     (task_dir / "output" / "result.csv").write_text(result)
+    rows = result.count("\n") - 1
     output_level.write_result_meta(
-        task_dir, level="participant", rows=result.count("\n") - 1, experiments=["bg_ndi_wi"],
-        windows={"windows": result.count("\n") - 1, "windows_without_episodes": 1})
+        task_dir, level=level, rows=rows, experiments=["bg_ndi_wi"],
+        windows={"windows": rows, "windows_without_episodes": 1} if windows else None)
     return meta["id"]
 
 
@@ -390,6 +393,45 @@ def test_preview_of_a_windows_result_counts_windows(api, tmp_path):
     }
     task = api.get(f"/api/tasks/{task_id}").json()
     assert task["result_row_unit"] == "windows"
+
+
+def test_preview_names_the_key_columns(api, tmp_path):
+    """The results page lists every column that is neither a key nor a cohort column as an
+    exposure. The label column of a windows result is a key; a column that merely has that
+    name in a result without windows is an exposure."""
+    task_id = _finished_windows_task(tmp_path, RESULT)
+    body = api.get(f"/api/tasks/{task_id}/results/preview").json()
+    assert body["key_columns"] == ["pid", "window"]
+    assert [s["name"] for s in body["summary"]] == ["pid", "window", "ndi", "NatWalkInd"]
+
+    plain = _finished_windows_task(tmp_path, "pid,ndi,window\nA7,1.5,3\nB12,4.0,5\n", windows=False)
+    body = api.get(f"/api/tasks/{plain}/results/preview").json()
+    assert body["row_unit"] == "participants" and body["key_columns"] == ["pid"]
+
+    episodes = _finished_windows_task(
+        tmp_path, "pid,startDate,endDate,longitude,latitude,ndi\nA7,2017-01-01,2017-03-31,-93.0,45.0,1.5\n",
+        windows=False, level="episode")
+    body = api.get(f"/api/tasks/{episodes}/results/preview").json()
+    assert body["row_unit"] == "episodes" and body["key_columns"] == []
+
+
+def test_the_windows_lines_of_the_task_log_are_stamped_like_its_other_lines(api, tmp_path):
+    """They are message lines, so their ts is the log's UTC ISO string. The task page shows
+    it as the line's time and polls with the ts of the last line it has; a number there made
+    every poll of a running windows task fail."""
+    from datetime import datetime, timedelta
+
+    task_id = _new_task(api)
+    assert _upload_windows(api, task_id).status_code == 200
+    exposure_windows.prepare(tmp_path / "tasks" / f"task-{task_id}", level="participant")
+    lines = [r for r in api.get(f"/api/tasks/{task_id}/logs").json() if r.get("source") == "windows"]
+    assert [r["level"] for r in lines] == ["info", "warning", "warning"]
+    for record in lines:
+        assert isinstance(record["ts"], str), record["ts"]
+        assert datetime.fromisoformat(record["ts"]).utcoffset() == timedelta(0)
+    polled = api.get(f"/api/tasks/{task_id}/logs", params={"since": lines[0]["ts"]})
+    assert polled.status_code == 200, polled.text
+    assert [r["msg"] for r in polled.json()] == [r["msg"] for r in lines[1:]]
 
 
 def test_histogram_and_map_of_a_windows_result(api, tmp_path):

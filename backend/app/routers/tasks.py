@@ -307,6 +307,11 @@ def preview_results(
         level: "participant" | "episode",   # what one row is (phase D)
         row_unit: "participants" | "episodes" | "windows",   # windows: one row per
                                             # participant and exposure window
+        key_columns: [str, ...],            # participant level: the columns that identify
+                                            # a row and are not exposures (pid; pid and
+                                            # window for a windows result). Empty at
+                                            # episode level, where the cohort's own
+                                            # columns are the non-exposure columns.
         linkage: {column: {linked, total, rate_pct}},   # exposure columns, at the
                                                        # level of the table
         columns: [str, ...],
@@ -375,6 +380,7 @@ def preview_results(
     return {
         "level": level,
         "row_unit": output_level.result_row_unit(result_path.parent.parent),
+        "key_columns": list(output_level.result_key_columns(result_path.parent.parent)),
         "columns": list(df.columns),
         "rows": rows,
         "total_rows": max(total_rows, 0),

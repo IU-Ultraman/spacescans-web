@@ -16,6 +16,7 @@
     "src/lib/variable-grouping.ts",
     "src/lib/datasets.ts",
     "src/lib/output-level.ts",
+    "src/lib/result-columns.ts",
     "src/lib/api.ts"
   ]
 }

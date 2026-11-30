@@ -14,6 +14,7 @@ import {
   rowInfo,
   windowsNotes,
 } from "../.next-check/lib/output-level.js";
+import { isExposureColumn } from "../.next-check/lib/result-columns.js";
 
 test("participant is the default", () => {
   assert.equal(DEFAULT_OUTPUT_LEVEL, "participant");
@@ -72,6 +73,19 @@ test("exposure windows: what the wizard says before a run", () => {
   assert.match(notes[0], /^1 window names a participant id that is not in the cohort/);
   assert.match(notes[1], /^2 windows share no day with a location episode of their participant/);
   assert.match(notes[2], /^2 participants of the cohort have no window/);
+});
+
+test("exposure windows: the window label is a key of the result, not an exposure", () => {
+  const keys = ["pid", "window"];                       // the preview's key_columns
+  assert.equal(isExposureColumn("window", keys), false);
+  assert.equal(isExposureColumn("pid", keys), false);
+  assert.equal(isExposureColumn("l50dba_exi", keys), true);
+  // without windows, a dataset's column that happens to be named "window" is an exposure
+  assert.equal(isExposureColumn("window", ["pid"]), true);
+  assert.equal(isExposureColumn("window", undefined), true);
+  // the cohort's own columns never are
+  assert.equal(isExposureColumn("state_fips", []), false);
+  assert.equal(isExposureColumn("pid", null), false);
 });
 
 test("linkage rate is the share of output rows with a value", () => {

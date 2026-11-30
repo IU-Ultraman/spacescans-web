@@ -32,8 +32,8 @@ from __future__ import annotations
 
 import io
 import json
-import time
 from collections.abc import Iterable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -164,7 +164,10 @@ def remove(task_dir: Path) -> bool:
 
 
 def _log(task_dir: Path, level: str, msg: str, **fields: Any) -> None:
-    record = {"ts": time.time(), "level": level, "source": "windows", "msg": msg, **fields}
+    """Append a message line to the task's log, stamped as its other message lines are (a
+    UTC ISO 8601 string: the task page shows it as the line's time and polls with it)."""
+    record = {"ts": datetime.now(timezone.utc).isoformat(), "level": level, "source": "windows",
+              "msg": msg, **fields}
     with (Path(task_dir) / "logs.jsonl").open("a") as f:
         f.write(json.dumps(record) + "\n")
 

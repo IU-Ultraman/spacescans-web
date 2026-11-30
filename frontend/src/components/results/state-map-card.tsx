@@ -5,7 +5,7 @@ import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import * as topojson from "topojson-client";
 import { api, type ResultsPreview, type StateGeoBucket } from "@/lib/api";
 import { hasStateColumn, unitNoun, type OutputLevel } from "@/lib/output-level";
-import { isInputColumn } from "@/lib/result-columns";
+import { isExposureColumn } from "@/lib/result-columns";
 import { useColumnMeta } from "@/lib/use-column-meta";
 import { Map as MapIcon, Info } from "lucide-react";
 
@@ -49,7 +49,7 @@ export function StateMapCard({
   const numericExposureCols = useMemo(() => {
     if (!preview) return [];
     return preview.summary
-      .filter((c) => c.dtype === "numeric" && !isInputColumn(c.name))
+      .filter((c) => c.dtype === "numeric" && isExposureColumn(c.name, preview.key_columns))
       .map((c) => c.name);
   }, [preview]);
 
