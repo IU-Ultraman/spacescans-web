@@ -18,6 +18,7 @@ import {
   DEFAULT_OUTPUT_LEVEL,
   OUTPUT_LEVELS,
   OUTPUT_LEVEL_INFO,
+  WINDOW_INFO,
   type OutputLevel,
 } from "@/lib/output-level";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,9 @@ interface BufferStepProps {
   onBack: () => void;
   initialConfig?: BufferConfig;
   initialOutputLevel?: OutputLevel;
+  /** The task has exposure windows: the result has one row per participant
+   *  and window, so the episode level is not offered. */
+  hasWindows?: boolean;
   /** The catalog variables chosen in the first step — drive which controls apply. */
   selectedVariables: string[];
   /** The user's registered datasets chosen next to them. */
@@ -48,13 +52,16 @@ export function BufferStep({
   onBack,
   initialConfig,
   initialOutputLevel = DEFAULT_OUTPUT_LEVEL,
+  hasWindows = false,
   selectedVariables,
   selectedDatasets = [],
 }: BufferStepProps) {
   const [size, setSize] = useState<string>(
     initialConfig?.size?.toString() ?? "270"
   );
-  const [outputLevel, setOutputLevel] = useState<OutputLevel>(initialOutputLevel);
+  const [outputLevel, setOutputLevel] = useState<OutputLevel>(
+    hasWindows ? "participant" : initialOutputLevel,
+  );
   // Overlap grid resolution is fixed at the 25 m standard — not user-configurable.
   // Still emitted in the config so the backend C3 areal linkage receives it.
   const rasterResM = initialConfig?.raster_res_m ?? 25;
@@ -192,20 +199,28 @@ export function BufferStep({
           </h3>
           <div role="radiogroup" aria-label="Output level" className="grid gap-2 sm:grid-cols-2">
             {OUTPUT_LEVELS.map((level) => {
-              const info = OUTPUT_LEVEL_INFO[level];
+              // With exposure windows the participant level reads "per
+              // participant and window" and the episode level is unavailable.
+              const info =
+                hasWindows && level === "participant" ? WINDOW_INFO : OUTPUT_LEVEL_INFO[level];
               const checked = outputLevel === level;
+              const unavailable = hasWindows && level === "episode";
               return (
                 <button
                   key={level}
                   type="button"
                   role="radio"
                   aria-checked={checked}
+                  aria-disabled={unavailable}
+                  disabled={unavailable}
                   onClick={() => setOutputLevel(level)}
                   className={cn(
                     "rounded-lg border p-3 text-left transition-colors",
                     checked
                       ? "border-primary bg-primary/10"
-                      : "hover:bg-muted/60",
+                      : unavailable
+                        ? "cursor-not-allowed opacity-60"
+                        : "hover:bg-muted/60",
                   )}
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
@@ -221,7 +236,9 @@ export function BufferStep({
                     )}
                   </span>
                   <span className="mt-1 block pl-[1.375rem] text-xs text-muted-foreground">
-                    {info.explain}
+                    {unavailable
+                      ? "Not available with exposure windows. Remove the windows file in the upload step to use it."
+                      : info.explain}
                   </span>
                 </button>
               );

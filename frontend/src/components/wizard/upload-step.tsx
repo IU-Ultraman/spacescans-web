@@ -14,7 +14,9 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useVariableCatalog } from "@/lib/use-variable-catalog";
+import type { WindowsSummary } from "@/lib/output-level";
 import { VariableCoveragePanel } from "./variable-coverage-panel";
+import { WindowsBlock } from "./windows-block";
 import {
   Upload,
   FileSpreadsheet,
@@ -74,13 +76,15 @@ async function suggestFreeName(base: string): Promise<string> {
 }
 
 interface UploadStepProps {
-  onComplete: (taskId: string, dataSummary: DataSummary) => void;
+  onComplete: (taskId: string, dataSummary: DataSummary, windows: WindowsSummary | null) => void;
   /** Optional — present once the wizard has a step before this one. */
   onBack?: () => void;
   /** Restore prior upload when revisiting via Back, so we don't create a
    *  second task. When both are set, the summary view is shown immediately. */
   initialTaskId?: string | null;
   initialSummary?: DataSummary | null;
+  /** The exposure windows already uploaded for the task, when revisiting. */
+  initialWindows?: WindowsSummary | null;
   /** Exposures chosen in the previous step — used to show coverage right
    *  after upload instead of waiting until Review. */
   selectedVariables?: string[];
@@ -88,7 +92,7 @@ interface UploadStepProps {
 
 export function UploadStep({
   onComplete, onBack, initialTaskId = null, initialSummary = null,
-  selectedVariables = [],
+  initialWindows = null, selectedVariables = [],
 }: UploadStepProps) {
   const { catalog } = useVariableCatalog();
   const [taskName, setTaskName] = useState("");
@@ -99,12 +103,16 @@ export function UploadStep({
   const [error, setError] = useState<string | null>(null);
   const [dataSummary, setDataSummary] = useState<DataSummary | null>(initialSummary);
   const [taskId, setTaskId] = useState<string | null>(initialTaskId);
+  // A new cohort upload drops the task's windows on the server, so every
+  // place that uploads a cohort also clears them here.
+  const [windows, setWindows] = useState<WindowsSummary | null>(initialWindows);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = useCallback((f: File) => {
     setError(null);
     setDataSummary(null);
     setTaskId(null);
+    setWindows(null);
 
     if (!f.name.endsWith(".csv")) {
       setError("Please upload a CSV file.");
@@ -186,6 +194,7 @@ export function UploadStep({
       const result = await api.uploadFile(id, demoFile, setProgress);
       setFile(demoFile);
       setTaskId(id);
+      setWindows(null);
       setDataSummary({
         filename: "demo_cohort.csv",
         row_count: result.row_count ?? 0,
@@ -203,7 +212,7 @@ export function UploadStep({
 
   const handleNext = () => {
     if (taskId && dataSummary) {
-      onComplete(taskId, dataSummary);
+      onComplete(taskId, dataSummary, windows);
     }
   };
 
@@ -523,6 +532,10 @@ export function UploadStep({
                 </div>
               </CardContent>
             </Card>
+
+            {taskId && (
+              <WindowsBlock taskId={taskId} summary={windows} onChange={setWindows} />
+            )}
 
             {taskId && selectedVariables.length > 0 && (
               <div className="rounded-lg border bg-muted/10 p-4">

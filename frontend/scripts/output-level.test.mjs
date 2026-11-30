@@ -10,6 +10,9 @@ import {
   countLabel,
   hasStateColumn,
   linkageRate,
+  rowKind,
+  rowInfo,
+  windowsNotes,
 } from "../.next-check/lib/output-level.js";
 
 test("participant is the default", () => {
@@ -43,6 +46,32 @@ test("map rule: participant level asks the cohort, episode level the result", ()
   assert.equal(hasStateColumn("episode", ["pid", "state_fips", "ndi"], ["pid"]), true);
   assert.equal(hasStateColumn("episode", ["pid", "ndi"], ["pid", "state_fips"]), false);
   assert.equal(hasStateColumn("episode", undefined, undefined), true);
+});
+
+test("exposure windows: a result's rows are windows when the server says so", () => {
+  assert.equal(rowKind("participant", "windows"), "window");
+  assert.equal(rowKind("participant", undefined, "windows"), "window");
+  assert.equal(rowKind("participant", "participants", undefined), "participant");
+  assert.equal(rowKind("episode"), "episode");
+  assert.equal(unitNoun("window", 1), "window");
+  assert.equal(countLabel("window", 2040), "2,040 windows");
+  assert.equal(rowInfo("window").label, "One row per participant and window");
+  assert.equal(rowInfo("participant").label, OUTPUT_LEVEL_INFO.participant.label);
+});
+
+test("exposure windows: what the wizard says before a run", () => {
+  const base = {
+    filename: "w.csv", row_count: 5, participants: 4, labels: 2, sub_episodes: 4,
+    windows_without_episodes: 0, windows_unknown_pid: 0, participants_without_windows: 0,
+  };
+  assert.deepEqual(windowsNotes(base), []);
+  const notes = windowsNotes({
+    ...base, windows_without_episodes: 3, windows_unknown_pid: 1, participants_without_windows: 2,
+  });
+  assert.equal(notes.length, 3);
+  assert.match(notes[0], /^1 window names a participant id that is not in the cohort/);
+  assert.match(notes[1], /^2 windows share no day with a location episode of their participant/);
+  assert.match(notes[2], /^2 participants of the cohort have no window/);
 });
 
 test("linkage rate is the share of output rows with a value", () => {

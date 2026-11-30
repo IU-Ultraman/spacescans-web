@@ -15,11 +15,12 @@ import { INPUT_COLUMNS } from "@/lib/result-columns";
 import { useColumnMeta } from "@/lib/use-column-meta";
 import { useVariableCatalog } from "@/lib/use-variable-catalog";
 import {
-  OUTPUT_LEVEL_INFO,
   countLabel,
   isOutputLevel,
   linkageRate,
   resultLevel,
+  rowInfo,
+  rowKind,
   unitNoun,
 } from "@/lib/output-level";
 import { Button } from "@/components/ui/button";
@@ -229,7 +230,9 @@ export default function TaskResultsPage() {
   // What one row of result.csv stands for: the results say; an older task's
   // results (no level) were computed per location episode.
   const level = resultLevel(preview?.level, task.output_level);
-  const levelInfo = OUTPUT_LEVEL_INFO[level];
+  // A task with exposure windows has one row per participant and window.
+  const kind = rowKind(level, preview?.row_unit, task.result_row_unit);
+  const levelInfo = rowInfo(kind);
   // Known from the results (a preview without a level is an older,
   // episode-level result) or from the task; otherwise not claimed.
   const levelKnown = preview !== null || isOutputLevel(task.output_level);
@@ -355,7 +358,7 @@ export default function TaskResultsPage() {
           <p className="mt-2 text-xs text-muted-foreground">
             Showing first {preview.rows.length} of{" "}
             <span className="font-medium">{preview.total_rows.toLocaleString()}</span>{" "}
-            {unitNoun(level, preview.total_rows)} (one row each) · {preview.columns.length} columns
+            {unitNoun(kind, preview.total_rows)} (one row each) · {preview.columns.length} columns
             {preview.has_more && (
               <span className="text-muted-foreground">
                 {" "}
@@ -420,8 +423,8 @@ export default function TaskResultsPage() {
           <p className="mt-2 text-xs text-muted-foreground">
             Stats for {exposureCols.length} exposure column
             {exposureCols.length === 1 ? "" : "s"} (input cohort columns
-            hidden), computed over all {countLabel(level, preview.total_rows)}.
-            Linked is the share of {unitNoun(level, 2)} with a value (the
+            hidden), computed over all {countLabel(kind, preview.total_rows)}.
+            Linked is the share of {unitNoun(kind, 2)} with a value (the
             linkage rate).
           </p>
           <div className="mt-3 overflow-x-auto rounded-md border">
@@ -432,7 +435,7 @@ export default function TaskResultsPage() {
                   <TableHead className="text-xs font-medium">Type</TableHead>
                   <TableHead
                     className="text-xs font-medium"
-                    title={`Share of ${unitNoun(level, 2)} with a value`}
+                    title={`Share of ${unitNoun(kind, 2)} with a value`}
                   >
                     Linked
                   </TableHead>
@@ -523,6 +526,7 @@ export default function TaskResultsPage() {
             taskId={id}
             preview={preview}
             level={level}
+            windows={kind === "window"}
             cohortColumns={task.data_summary?.columns ?? null}
           />
         </VizErrorBoundary>
@@ -553,7 +557,17 @@ export default function TaskResultsPage() {
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           <span className="font-medium">Result shape:</span>{" "}
-          {level === "participant" ? (
+          {kind === "window" ? (
+            <>
+              one row per row of your windows file, in its order:{" "}
+              <code className="rounded bg-muted px-1 py-0.5">pid</code>,{" "}
+              <code className="rounded bg-muted px-1 py-0.5">window</code> and
+              the exposures. Each value is the average over the participant&apos;s
+              location episodes within that window, weighted by the days that
+              contribute a value; it is empty when no day does, as for a window
+              that no location episode overlaps.
+            </>
+          ) : level === "participant" ? (
             <>
               one row per participant id in your upload, in order of first
               appearance: <code className="rounded bg-muted px-1 py-0.5">pid</code>{" "}

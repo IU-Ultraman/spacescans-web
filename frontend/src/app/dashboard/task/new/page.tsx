@@ -7,12 +7,17 @@ import { BufferStep, type BufferConfig } from "@/components/wizard/buffer-step";
 import { VariablesStep } from "@/components/wizard/variables-step";
 import { ReviewStep } from "@/components/wizard/review-step";
 import type { RegisteredDataset } from "@/lib/datasets";
-import { DEFAULT_OUTPUT_LEVEL, type OutputLevel } from "@/lib/output-level";
+import {
+  DEFAULT_OUTPUT_LEVEL,
+  type OutputLevel,
+  type WindowsSummary,
+} from "@/lib/output-level";
 
 export default function NewTaskPage() {
   const [step, setStep] = useState(0);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [dataSummary, setDataSummary] = useState<DataSummary | null>(null);
+  const [windows, setWindows] = useState<WindowsSummary | null>(null);
   const [bufferConfig, setBufferConfig] = useState<BufferConfig | null>(null);
   const [outputLevel, setOutputLevel] = useState<OutputLevel>(DEFAULT_OUTPUT_LEVEL);
   const [selectedVariables, setSelectedVariables] = useState<string[]>([]);
@@ -37,9 +42,16 @@ export default function NewTaskPage() {
     setStep(1);
   };
 
-  const handleUploadComplete = (id: string, summary: DataSummary) => {
+  const handleUploadComplete = (
+    id: string,
+    summary: DataSummary,
+    uploadedWindows: WindowsSummary | null,
+  ) => {
     setTaskId(id);
     setDataSummary(summary);
+    setWindows(uploadedWindows);
+    // Exposure windows give one row per participant and window.
+    if (uploadedWindows) setOutputLevel("participant");
     setStep(2);
   };
 
@@ -65,6 +77,7 @@ export default function NewTaskPage() {
           onBack={() => setStep(0)}
           initialTaskId={taskId}
           initialSummary={dataSummary}
+          initialWindows={windows}
           selectedVariables={selectedVariables}
         />
       )}
@@ -75,6 +88,7 @@ export default function NewTaskPage() {
           onBack={() => setStep(1)}
           initialConfig={bufferConfig ?? undefined}
           initialOutputLevel={outputLevel}
+          hasWindows={windows !== null}
           selectedVariables={selectedVariables}
           selectedDatasets={selectedDatasets}
         />
@@ -86,6 +100,7 @@ export default function NewTaskPage() {
           dataSummary={dataSummary}
           bufferConfig={bufferConfig}
           outputLevel={outputLevel}
+          windows={windows}
           selectedVariables={selectedVariables}
           selectedDatasets={selectedDatasets}
           onBack={() => setStep(2)}

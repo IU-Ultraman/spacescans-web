@@ -4,7 +4,7 @@ import {
   type DatasetMetadata,
   type RegisteredDataset,
 } from "./datasets";
-import type { OutputLevel } from "./output-level";
+import type { OutputLevel, WindowsSummary } from "./output-level";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -229,6 +229,11 @@ export interface Task {
   } | null;
   /** From the saved config, when the server reports it (phase D). */
   output_level?: OutputLevel | null;
+  /** The task's uploaded exposure windows, or null when it has none. */
+  windows_summary?: WindowsSummary | null;
+  /** What one row of the result is, once there is one; "windows" for a
+   *  result with one row per participant and window. */
+  result_row_unit?: "participants" | "episodes" | "windows";
   /** Ids of the registered datasets the task links, when reported. */
   custom_datasets?: unknown[] | null;
 }
@@ -348,6 +353,8 @@ export interface ColumnSummary {
 export interface ResultsPreview {
   /** What one row stands for; absent on results from before phase D. */
   level?: OutputLevel;
+  /** "windows" for a result with one row per participant and exposure window. */
+  row_unit?: "participants" | "episodes" | "windows";
   columns: string[];
   rows: (string | number | null)[][];
   total_rows: number;
@@ -494,6 +501,17 @@ export const api = {
         reject(new ApiError(0, "Network error during upload"));
       xhr.send(formData);
     }),
+
+  /** Upload the task's exposure windows (a CSV of pid, window, startDate,
+   *  endDate); the server checks it against the cohort already uploaded. */
+  uploadWindows: (id: string, file: File): Promise<WindowsSummary> => {
+    const form = new FormData();
+    form.append("file", file);
+    return xhrMultipart<WindowsSummary>("POST", `/api/tasks/${id}/windows`, form);
+  },
+
+  deleteWindows: (id: string) =>
+    request<{ status: string }>(`/api/tasks/${id}/windows`, { method: "DELETE" }),
 
   saveConfig: (id: string, config: TaskConfigInput) =>
     request<Task>(`/api/tasks/${id}/config`, {

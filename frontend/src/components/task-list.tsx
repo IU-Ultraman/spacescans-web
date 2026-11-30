@@ -5,7 +5,7 @@ import Link from "next/link";
 import { api, type Task } from "@/lib/api";
 import { catalogVariableKeys } from "@/lib/datasets";
 import { useVariableCatalog } from "@/lib/use-variable-catalog";
-import { OUTPUT_LEVEL_INFO, isOutputLevel } from "@/lib/output-level";
+import { OUTPUT_LEVEL_INFO, WINDOW_INFO, isOutputLevel } from "@/lib/output-level";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -428,7 +428,9 @@ export function TaskList() {
                   )}
                   {isOutputLevel(task.output_level) && (
                     <div className="mt-1 text-[10px] text-muted-foreground">
-                      {OUTPUT_LEVEL_INFO[task.output_level].short}
+                      {task.windows_summary
+                        ? WINDOW_INFO.short
+                        : OUTPUT_LEVEL_INFO[task.output_level].short}
                     </div>
                   )}
                 </TableCell>

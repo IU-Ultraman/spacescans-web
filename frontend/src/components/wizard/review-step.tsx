@@ -14,7 +14,13 @@ import { Pill } from "@/components/ui/chip";
 import { api, ApiError } from "@/lib/api";
 import { useVariableCatalog } from "@/lib/use-variable-catalog";
 import { groupByExperiment } from "@/lib/variable-grouping";
-import { OUTPUT_LEVEL_INFO, type OutputLevel } from "@/lib/output-level";
+import {
+  OUTPUT_LEVEL_INFO,
+  WINDOW_INFO,
+  countLabel,
+  type OutputLevel,
+  type WindowsSummary,
+} from "@/lib/output-level";
 import type { RegisteredDataset } from "@/lib/datasets";
 import { DatasetBadges } from "@/components/datasets/dataset-badges";
 import {
@@ -52,6 +58,8 @@ interface ReviewStepProps {
   dataSummary: DataSummary;
   bufferConfig: BufferConfig;
   outputLevel: OutputLevel;
+  /** The task's exposure windows, when it has any. */
+  windows?: WindowsSummary | null;
   /** Catalog variable keys. */
   selectedVariables: string[];
   /** The user's registered datasets (sent by id). */
@@ -64,6 +72,7 @@ export function ReviewStep({
   dataSummary,
   bufferConfig,
   outputLevel,
+  windows = null,
   selectedVariables,
   selectedDatasets = [],
   onBack,
@@ -149,10 +158,23 @@ export function ReviewStep({
 
         {/* Output level */}
         <SummarySection icon={<Rows3 className="size-4" />} title="Output">
-          <p className="text-sm font-medium">{OUTPUT_LEVEL_INFO[outputLevel].label}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {OUTPUT_LEVEL_INFO[outputLevel].explain} Change it in Settings.
-          </p>
+          {windows ? (
+            <>
+              <p className="text-sm font-medium">{WINDOW_INFO.label}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {WINDOW_INFO.explain} {countLabel("window", windows.row_count)} for{" "}
+                {countLabel("participant", windows.participants)} from {windows.filename}.
+                Change the windows in the upload step.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium">{OUTPUT_LEVEL_INFO[outputLevel].label}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {OUTPUT_LEVEL_INFO[outputLevel].explain} Change it in Settings.
+              </p>
+            </>
+          )}
         </SummarySection>
 
         {/* Estimated Runtime */}

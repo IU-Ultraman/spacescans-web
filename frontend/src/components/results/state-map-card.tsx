@@ -20,6 +20,8 @@ interface StateMapCardProps {
   preview: ResultsPreview | null;
   /** What one result row stands for. */
   level: OutputLevel;
+  /** The result has one row per participant and exposure window. */
+  windows?: boolean;
   /** The uploaded cohort's columns (task.data_summary.columns), if known. */
   cohortColumns?: string[] | null;
 }
@@ -39,7 +41,9 @@ function interpolateColor(t: number): string {
   return `hsl(160 ${saturation}% ${lightness}%)`;
 }
 
-export function StateMapCard({ taskId, preview, level, cohortColumns = null }: StateMapCardProps) {
+export function StateMapCard({
+  taskId, preview, level, windows = false, cohortColumns = null,
+}: StateMapCardProps) {
   const colMeta = useColumnMeta();
   // Pick the first numeric exposure column as default.
   const numericExposureCols = useMemo(() => {
@@ -128,7 +132,7 @@ export function StateMapCard({ taskId, preview, level, cohortColumns = null }: S
   // cohort's own columns decide. Unknown counts as present, so the map isn't
   // replaced by this message while the preview is still loading.
   const hasStateFips = hasStateColumn(level, preview?.columns ?? null, cohortColumns);
-  const units = unitNoun(level, 2);
+  const units = unitNoun(windows ? "window" : level, 2);
   if (!hasStateFips) {
     return (
       <div className="rounded-lg border bg-card p-6 shadow-sm">
@@ -176,7 +180,9 @@ export function StateMapCard({ taskId, preview, level, cohortColumns = null }: S
         Geographic Distribution
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        {level === "participant"
+        {windows
+          ? "Per-state mean of the selected exposure across windows; each window counts in the state of its participant's longest location episode (ties: the most recent start)."
+          : level === "participant"
           ? "Per-state mean of the selected exposure across participants; each participant counts once, in the state of their longest location episode (ties: the most recent start)."
           : "Per-state mean of the selected exposure across location episodes."}{" "}
         Hover a state for its mean and number of {units}.

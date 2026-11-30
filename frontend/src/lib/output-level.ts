@@ -48,15 +48,83 @@ export const OUTPUT_LEVEL_INFO: Record<
   },
 };
 
-/** "participant(s)" or "location episode(s)". */
-export function unitNoun(level: OutputLevel, count: number): string {
-  const one = level === "participant" ? "participant" : "location episode";
+/**
+ * Exposure windows. A task may carry, next to its cohort, a table of periods
+ * per participant (each trimester of a pregnancy, a calendar year). Its result
+ * then has one row per participant and window. The output level stays
+ * "participant"; the server marks such a result with row_unit "windows".
+ */
+export type RowKind = OutputLevel | "window";
+
+/** What one row of a result is: a window when any of `rowUnits` (the results
+ *  response's row_unit, the task's result_row_unit) says "windows", else the
+ *  level. */
+export function rowKind(level: OutputLevel, ...rowUnits: unknown[]): RowKind {
+  return rowUnits.some((u) => u === "windows") ? "window" : level;
+}
+
+export const WINDOW_INFO: { label: string; short: string; explain: string } = {
+  label: "One row per participant and window",
+  short: "per participant and window",
+  explain:
+    "Each exposure is averaged over the participant's location episodes within each exposure window, weighted by the days that contribute a value.",
+};
+
+/** Label, short form and explanation of a row kind. */
+export function rowInfo(kind: RowKind): { label: string; short: string; explain: string } {
+  return kind === "window" ? WINDOW_INFO : OUTPUT_LEVEL_INFO[kind];
+}
+
+/** The summary the server returns for an uploaded windows table
+ *  (POST /api/tasks/{id}/windows; the task's windows_summary). */
+export interface WindowsSummary {
+  filename: string;
+  row_count: number;
+  participants: number;
+  labels: number;
+  date_range?: { min: string | null; max: string | null };
+  sub_episodes: number;
+  windows_without_episodes: number;
+  windows_unknown_pid: number;
+  participants_without_windows: number;
+}
+
+/** What the user should know before running with these windows: windows that
+ *  will have no values and participants that will not be in the result. */
+export function windowsNotes(summary: WindowsSummary): string[] {
+  const notes: string[] = [];
+  const n = (count: number, one: string, many: string) =>
+    `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
+  const unknown = summary.windows_unknown_pid;
+  const uncovered = summary.windows_without_episodes - unknown;
+  if (unknown > 0) {
+    notes.push(
+      `${n(unknown, "window names", "windows name")} a participant id that is not in the cohort and will have no values. Check that both files spell ids the same way.`,
+    );
+  }
+  if (uncovered > 0) {
+    notes.push(
+      `${n(uncovered, "window shares", "windows share")} no day with a location episode of ${uncovered === 1 ? "its" : "their"} participant and will have no values.`,
+    );
+  }
+  if (summary.participants_without_windows > 0) {
+    notes.push(
+      `${n(summary.participants_without_windows, "participant of the cohort has", "participants of the cohort have")} no window and will not be in the result.`,
+    );
+  }
+  return notes;
+}
+
+/** "participant(s)", "location episode(s)" or "window(s)". */
+export function unitNoun(kind: RowKind, count: number): string {
+  const one =
+    kind === "participant" ? "participant" : kind === "window" ? "window" : "location episode";
   return count === 1 ? one : `${one}s`;
 }
 
-/** "1,234 participants" / "1 location episode". */
-export function countLabel(level: OutputLevel, count: number): string {
-  return `${count.toLocaleString("en-US")} ${unitNoun(level, count)}`;
+/** "1,234 participants" / "1 location episode" / "12 windows". */
+export function countLabel(kind: RowKind, count: number): string {
+  return `${count.toLocaleString("en-US")} ${unitNoun(kind, count)}`;
 }
 
 /**
