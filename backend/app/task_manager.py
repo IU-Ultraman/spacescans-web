@@ -2,6 +2,8 @@
 """File-based task management. Each task is a directory with meta.json."""
 import json
 import logging
+import math
+import re
 import uuid
 import shutil
 import csv
@@ -734,7 +736,51 @@ def get_status(task_id: str) -> dict:
         st["queue_position"] = _queue_positions().get(task_id)
     return st
 
+def _log_time(value) -> float | None:
+    """The time of a task-log ``ts`` in seconds since the epoch; None when it is not a time.
+
+    ``logs.jsonl`` stamps its records in two ways: message lines carry a UTC ISO 8601 string
+    (dispatcher, runners, exposure windows) and warning records a number of seconds
+    (``_merge._emit_log_warning``, the package's ``LogWriter.record``). Both come back as the
+    ``since`` of a poll, where the ``+`` of an offset put into a URL unescaped arrives as a
+    space.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(value) else None
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    try:
+        seconds = float(text)
+    except ValueError:
+        pass
+    else:
+        return seconds if math.isfinite(seconds) else None
+    try:
+        when = datetime.fromisoformat(re.sub(r" (?=\d{2}:?\d{2}$)", "+", text))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.timestamp()
+
+
 def get_logs(task_id: str, since: str | None = None) -> list[dict]:
+    """The records of the task's log; with ``since``, those later than that time.
+
+    ``since`` is the ``ts`` of the last record the caller has, in either form the log uses
+    (see :func:`_log_time`); times are compared as times, so that record is not returned
+    again and a record stamped the other way is ordered with the rest. A record whose own
+    ``ts`` is not a time is in the full read only. Raises ``ValueError`` for a ``since`` that
+    is not a time.
+    """
+    after = None
+    if since:
+        after = _log_time(since)
+        if after is None:
+            raise ValueError("since is not a time of this log: pass the ts of a log record")
     task_dir = app.config.settings.TASKS_DIR / f"task-{task_id}"
     logs_path = task_dir / "logs.jsonl"
     if not logs_path.exists():
@@ -744,8 +790,10 @@ def get_logs(task_id: str, since: str | None = None) -> list[dict]:
         if not line:
             continue
         entry = json.loads(line)
-        if since and entry.get("ts", "") <= since:
-            continue
+        if after is not None:
+            when = _log_time(entry.get("ts"))
+            if when is None or when <= after:
+                continue
         logs.append(entry)
     return logs
 

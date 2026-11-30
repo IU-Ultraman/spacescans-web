@@ -539,7 +539,9 @@ export const api = {
 
   getLogs: (id: string, since?: string) =>
     request<unknown[]>(
-      `/api/tasks/${id}/logs${since ? `?since=${since}` : ""}`,
+      // Escaped: a log line's ts ends in "+00:00", and a bare "+" in a query
+      // string reaches the server as a space.
+      `/api/tasks/${id}/logs${since ? `?since=${encodeURIComponent(since)}` : ""}`,
     ),
 
   /** Download the merged result.csv, or a named intermediate under output/.

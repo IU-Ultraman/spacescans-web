@@ -186,6 +186,16 @@ test("task config: output level and dataset ids go next to the catalog variables
   });
 });
 
+test("task log poll: since is sent escaped", async () => {
+  // the ts of a log line ends in +00:00; an unescaped + reaches the server as a space
+  reply(200, []);
+  await api.getLogs("t1", "2026-11-30T20:52:04.262624+00:00");
+  assert.equal(calls[0].url, `${BASE}/api/tasks/t1/logs?since=2026-11-30T20%3A52%3A04.262624%2B00%3A00`);
+  reply(200, []);
+  await api.getLogs("t1");
+  assert.equal(calls[1].url, `${BASE}/api/tasks/t1/logs`);
+});
+
 test("error bodies never surface as [object Object]", () => {
   assert.deepEqual(describeError({ detail: [{ loc: ["body", "metadata"], msg: "field required" }] }, "x"), {
     message: "metadata: field required",

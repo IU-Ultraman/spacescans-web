@@ -220,7 +220,10 @@ def get_status(task_id: str, user: dict = Depends(get_current_user)):
 @router.get("/{task_id}/logs")
 def get_logs(task_id: str, since: str | None = Query(None), user: dict = Depends(get_current_user)):
     _verify_ownership(task_id, user)
-    return task_manager.get_logs(task_id, since)
+    try:
+        return task_manager.get_logs(task_id, since)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
 @router.get("/{task_id}/results")
 def download_results(
