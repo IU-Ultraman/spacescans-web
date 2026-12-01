@@ -319,3 +319,79 @@ docker compose up -d backend frontend
 then revert 56e95e9 and 9a071ad so that the next build does not bring 0.3.5 back. A dataset
 given a concept under 0.3.5 stays readable: the 0.3.3 image loads such a record (checked on the
 isolated stack's dataset) and ignores the concept.
+
+## Release upgrade (2026-11-30): spacescans 0.3.6, exposure windows
+
+On the author's go-ahead (2026-11-30: release 0.3.6, then upgrade the live app) the live app
+moved from spacescans 0.3.5 (6d970f6) to 0.3.6 (tag v0.3.6, commit 12a1261, on PyPI) and to web
+acd8b96. 0.3.6 adds exposure windows: next to the cohort a task may carry a table with `pid`,
+`window`, `startDate` and `endDate`, one row per participant and window, and its result then has
+one row per window row, each value averaged over the participant's location episodes within the
+window. Web ed21469 adds the upload (`POST` and `DELETE /api/tasks/{id}/windows`), the cut of the
+cohort before a run and the result per window; e630780 the block in the wizard's upload step and
+the results page; b0389f6 makes a poll of the task log return only the lines after `since`
+(times compared as times, `since` escaped by the page); ef114fe stamps the windows log lines as
+the other lines are and keeps the `window` label out of the list of exposure columns; acd8b96
+moves `SPACESCANS_REF` to 12a1261 and DOCKER.md's example. The package's config templates are
+those of 0.3.5 and no dependency changed (`constraints.txt` as before). Both images were rebuilt.
+
+On the volume, a task with windows keeps the uploaded table as `windows.csv`; a run writes
+`input_windows.csv` (the cohort cut to the windows, under one key per window row) and
+`windows_index.csv` next to it, and the `result_meta.json` of its result carries
+`row_unit: windows` and `key_columns`. Earlier tasks are not touched.
+
+Checked before the switch:
+- The candidate backend `spacescans-web-backend:rel-acd8b96` (40827499d818) reports spacescans
+  0.3.6 installed from commit 12a1261, the `workers` and `windows` flags, 208 ontology concepts
+  and all 49 `constraints.txt` pins. The candidate frontend `spacescans-web-frontend:rel-acd8b96`
+  (f6f8d676d8d0) was built with `NEXT_PUBLIC_API_URL` from `.env`. Both were built from a
+  `git archive` of the web commit.
+- The web backend suite inside the candidate image with the compose mounts: 655 passed in the
+  image's own `/app` (7 skipped); the five repository-layout tests, which fail there by design,
+  pass with the repository mounted, together with `test_datasets_registry_live.py` (64 passed,
+  1 skipped).
+- A rehearsal on a copy of the live volume (1.1 GB, 179 task folders, 7 users), the candidate
+  backend on port 8200 with the data root read-only; the copy was deleted afterwards:
+  - all 30 results on the volume read with the candidate's code (28 at episode level, 2 at
+    participant level; row units `episodes` and `participants`), the metadata of all 41 tasks
+    builds, and all 165 task logs read in full (one holds a record stamped in seconds); a poll
+    with `since` answers for the 31 whose first record carries a time;
+  - the 5 registered datasets load and are `ready`;
+  - as the throwaway account `paper-figures`: the task, preview, map, histogram and log
+    endpoints of its 7 finished tasks answer, and a log poll from the last line returns nothing;
+  - a frontend built for port 8200, on 3001, driven in headless Chrome with new throwaway
+    accounts on the copy: the wizard with a windows file (a table with a repeated label and an
+    end before its start is refused with row numbers; the notes for a window without a location
+    episode, an id that is not in the cohort and a participant without a window; the episode
+    level is not offered; back, remove and replace), the run, and the results page: `pid`,
+    `window` and three noise columns for 4 windows, the values of the package's own windows link
+    of the same cohort, "3 exposure columns ... over all 4 windows"; during runs of the
+    100-participant demo cohort with and without windows no log line was shown twice, and all
+    47 log requests of the rehearsal answered 200.
+- Rollback readability: the 0.3.5 image on a scratch volume holding the database and one task
+  run with windows lists the task and answers its preview, map, histogram, log and download
+  without an error. It shows the result as a participant-level table in which `window` is one
+  more numeric column.
+
+Switched at 20:00 EST with no task running or queued and no pipeline process in the live
+container (task folders: 28 finished, 2 partial, 1 cancelled): backend 40827499d818, frontend
+f6f8d676d8d0. After the switch: `/api/health` answers ok; PID 1 is `docker-init`; spacescans
+0.3.6 with `SPACESCANS_PIPELINE_WORKERS=4` and the `workers` and `windows` flags; the 5
+registered datasets are readable and ready; the frontend answers on `/`, `/login` and `/signup`,
+and its bundle points at `localhost:8000`. Live smoke as `paper-figures`, through the wizard in
+headless Chrome: a windows task on a five-episode synthetic cohort (noise, 4 windows; task
+`622c766e`, kept in that account) finished in 8 s with 4 rows for 4 windows and the expected
+values, its 19 log lines each shown once; the endpoints of the account's 7 earlier finished
+tasks answer.
+
+Rollback to 0.3.5:
+
+```bash
+docker tag spacescans-web-backend:rel-56e95e9 spacescans-web-backend:latest
+docker tag spacescans-web-frontend:rel-56e95e9 spacescans-web-frontend:latest
+docker compose up -d backend frontend
+```
+
+then revert acd8b96, ef114fe, b0389f6, e630780 and ed21469 so that the next build does not bring
+0.3.6 back. Tasks run with windows stay on the volume and stay readable (see above); the 0.3.5
+app cannot upload a windows table.
