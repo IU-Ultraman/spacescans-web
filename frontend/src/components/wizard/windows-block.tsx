@@ -21,7 +21,9 @@ const WINDOW_COLUMNS: { name: string; desc: string }[] = [
 ];
 
 interface WindowsBlockProps {
-  taskId: string;
+  /** The task the windows belong to: null until the cohort file is uploaded
+   *  and validated, which is what creates the task. */
+  taskId: string | null;
   /** The task's uploaded windows, or null when it has none. */
   summary: WindowsSummary | null;
   onChange: (summary: WindowsSummary | null) => void;
@@ -29,13 +31,16 @@ interface WindowsBlockProps {
 
 /** Optional part of the upload step: a table of exposure windows. With one,
  *  the result has one row per participant and window instead of one row per
- *  participant. The server checks the table against the cohort just uploaded. */
+ *  participant. The server checks the table against the cohort, so the upload
+ *  itself waits for the cohort; what the windows are and the format of the
+ *  file are shown from the start, so that both files can be prepared together. */
 export function WindowsBlock({ taskId, summary, onChange }: WindowsBlockProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const upload = async (file: File) => {
+    if (!taskId) return;
     setError(null);
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setError("Please upload a CSV file.");
@@ -53,6 +58,7 @@ export function WindowsBlock({ taskId, summary, onChange }: WindowsBlockProps) {
   };
 
   const remove = async () => {
+    if (!taskId) return;
     setError(null);
     setBusy(true);
     try {
@@ -68,7 +74,7 @@ export function WindowsBlock({ taskId, summary, onChange }: WindowsBlockProps) {
   const notes = summary ? windowsNotes(summary) : [];
 
   return (
-    <div className="space-y-3 rounded-lg border bg-muted/10 p-4">
+    <section aria-label="Exposure windows" className="space-y-3 rounded-lg border bg-muted/10 p-4">
       <div className="flex items-center gap-2">
         <CalendarRange className="size-4 text-primary" />
         <p className="text-sm font-medium text-foreground">
@@ -147,17 +153,19 @@ export function WindowsBlock({ taskId, summary, onChange }: WindowsBlockProps) {
         accept=".csv"
         className="hidden"
         aria-label="Exposure windows CSV"
+        disabled={!taskId}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void upload(f);
         }}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={busy}
+          disabled={busy || !taskId}
+          aria-describedby={taskId ? undefined : "windows-cohort-first"}
           onClick={() => inputRef.current?.click()}
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
@@ -169,7 +177,12 @@ export function WindowsBlock({ taskId, summary, onChange }: WindowsBlockProps) {
             Remove
           </Button>
         )}
+        {!taskId && (
+          <p id="windows-cohort-first" className="text-xs text-muted-foreground">
+            Upload and validate your cohort file first. The windows file is checked against it.
+          </p>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

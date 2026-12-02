@@ -223,7 +223,9 @@ export function UploadStep({
         <CardDescription>
           Provide a task name and upload your time-referenced geolocation data
           as a CSV: one row per location episode (a participant may have
-          several). See the required column schema below before uploading.
+          several). See the required column schema below before uploading. To
+          get values for specific periods, you can also add a table of exposure
+          windows (optional, described further down).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -260,73 +262,85 @@ export function UploadStep({
           )}
         </div>
 
-        {/* CSV format spec */}
+        {/* Cohort CSV format. The five required columns and the one optional
+            column (state_fips, which only draws the results map) are two parts
+            with their own names, so the optional one cannot be read as required. */}
         {!dataSummary && (
           <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
             <div className="flex items-center gap-2">
               <Info className="size-4 text-primary" />
               <h3 className="text-sm font-semibold text-foreground">
-                Required CSV format
+                Cohort CSV format
               </h3>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Your CSV must include these 5 columns (header names are
-              case-sensitive, except that the identifier may be{" "}
-              <code className="font-mono">pid</code> or{" "}
-              <code className="font-mono">PATID</code>). Add{" "}
-              <code className="font-mono">state_fips</code> only if you want the
-              Geographic Distribution map on the results page. Any other columns
-              you include are passed through to your results unchanged.
-            </p>
 
-            <div className="overflow-x-auto rounded-md border bg-background">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/50">
-                  <tr className="border-b">
-                    <th className="px-3 py-2 text-left font-medium">Column</th>
-                    <th className="px-3 py-2 text-left font-medium">Type</th>
-                    <th className="px-3 py-2 text-left font-medium">Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {REQUIRED_COLUMNS.map((c) => (
-                    <tr key={c.name} className="border-b last:border-b-0">
-                      <td className="px-3 py-2 font-mono font-medium text-foreground">
-                        {c.name}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-muted-foreground">
-                        {c.type}
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">{c.desc}</td>
+            <div role="group" aria-label="Required columns" className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                Your CSV must include these 5 columns (header names are
+                case-sensitive, except that the identifier may be{" "}
+                <code className="font-mono">pid</code> or{" "}
+                <code className="font-mono">PATID</code>). Any other columns
+                you include are passed through to your results unchanged.
+              </p>
+
+              <div className="overflow-x-auto rounded-md border bg-background">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/50">
+                    <tr className="border-b">
+                      <th className="px-3 py-2 text-left font-medium">Column</th>
+                      <th className="px-3 py-2 text-left font-medium">Type</th>
+                      <th className="px-3 py-2 text-left font-medium">Description</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {REQUIRED_COLUMNS.map((c) => (
+                      <tr key={c.name} className="border-b last:border-b-0">
+                        <td className="px-3 py-2 font-mono font-medium text-foreground">
+                          {c.name}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-muted-foreground">
+                          {c.type}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{c.desc}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-md border bg-background px-3 py-2.5">
+                <p className="text-xs font-medium text-foreground">
+                  Accepted date formats
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  <code className="font-mono">2017-08-19</code> (ISO, preferred)
+                  or <code className="font-mono">8/19/2017</code>.
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground/80">
+                  Use <strong>one format throughout the file</strong> — startDate
+                  and endDate must match. Slash dates are read{" "}
+                  <strong>month first</strong>, so{" "}
+                  <code className="font-mono">3/4/2017</code> is 4 March.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-md border bg-background px-3 py-2.5">
-              <p className="text-xs font-medium text-foreground">
-                Accepted date formats
+            <div
+              role="group"
+              aria-label="Optional column"
+              className="rounded-md border border-dashed bg-background px-3 py-2.5"
+            >
+              <p className="flex flex-wrap items-center gap-2 text-xs font-medium text-foreground">
+                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Optional
+                </span>
+                <code className="font-mono">state_fips</code>
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                <code className="font-mono">2017-08-19</code> (ISO, preferred)
-                or <code className="font-mono">8/19/2017</code>.
-              </p>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground/80">
-                Use <strong>one format throughout the file</strong> — startDate
-                and endDate must match. Slash dates are read{" "}
-                <strong>month first</strong>, so{" "}
-                <code className="font-mono">3/4/2017</code> is 4 March.
-              </p>
-            </div>
-
-            <div className="rounded-md border bg-background px-3 py-2.5">
-              <p className="text-xs font-medium text-foreground">
-                Optional: <code className="font-mono">state_fips</code>
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                2-digit Census state FIPS — only draws the results map. Keep it
-                a string: <code className="font-mono">&quot;06&quot;</code>, not{" "}
+                Not needed for linkage: no exposure value depends on it. Add it
+                only if you want the Geographic Distribution map on the results
+                page. It is the 2-digit Census state FIPS code, kept as text:{" "}
+                <code className="font-mono">&quot;06&quot;</code>, not{" "}
                 <code className="font-mono">6</code>.
               </p>
             </div>
@@ -467,6 +481,13 @@ export function UploadStep({
               />
             </div>
           </div>
+        )}
+
+        {/* Exposure windows, before a cohort exists: what they are and the format
+            of the file, so both files can be prepared together. The upload is
+            enabled in the block below the summary, once the cohort is validated. */}
+        {!dataSummary && (
+          <WindowsBlock taskId={null} summary={null} onChange={setWindows} />
         )}
 
         {/* Data summary */}
