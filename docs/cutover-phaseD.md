@@ -395,3 +395,50 @@ docker compose up -d backend frontend
 then revert acd8b96, ef114fe, b0389f6, e630780 and ed21469 so that the next build does not bring
 0.3.6 back. Tasks run with windows stay on the volume and stay readable (see above); the 0.3.5
 app cannot upload a windows table.
+
+## Frontend update (2026-12-02): the upload step shows exposure windows from the start
+
+On the author's go-ahead (2026-12-02: push, then switch the live frontend) the live frontend
+moved from the build of acd8b96 to the build of 1df6908. The backend did not change and was not
+restarted: image 40827499d818, spacescans 0.3.6, the container of the 2026-11-30 switch.
+
+1df6908 changes the upload step of the new-task wizard in two places. The exposure-windows block
+is on the page from the start: what the windows do and the four columns of the file, with the
+upload button disabled and the reason next to it until the cohort file is uploaded and validated
+(the server checks the windows against the cohort, and that upload creates the task they belong
+to), and one sentence in the step's introduction. The box that describes the cohort file is
+titled "Cohort CSV format" and has two named parts: the five required columns, and, set apart
+and tagged "Optional", `state_fips`, which is not needed for linkage and only draws the results
+map. Before, that column sat in a box titled "Required CSV format".
+
+Checked before the switch:
+- `check:lib` 34 passed, lint clean, `next build` compiles.
+- A build of the commit for port 8200, on 3001, driven in headless Chrome against a backend
+  started from the working tree on scratch data, with a new throwaway account there: 28 checks,
+  of which the 19 new ones were first seen failing on a build of 7f1da32. Before a cohort is
+  uploaded the block, its format table and the disabled upload with its reason are on the page,
+  and the format box reads as described above; a cohort with the five required columns only is
+  accepted; the windows upload then works, a windows file is accepted and Next leads to the
+  settings; no sideways overflow at 1280 px or at 400 px; no console error. The walk of
+  2026-11-30 through the wizard, a run and the results page passes unchanged on this build (the
+  results page at 400 px is 4 px wider than the screen, as before).
+- The release image `spacescans-web-frontend:rel-1df6908` (7897c0752d12), built from a
+  `git archive` of the commit: its bundle points at `localhost:8000` and nowhere at port 8200.
+  Run on port 3002 against the live backend, as the throwaway account `paper-figures`: the
+  dashboard opens, the catalog loads, and the upload step shows the block, the disabled upload
+  and the optional `state_fips`. Nothing was uploaded: the page sent no writing request.
+
+Switched at 14:46 EST with no task running or queued (`docker tag ... :latest`, then
+`docker compose up -d --no-build --no-deps frontend`): frontend 7897c0752d12; the backend
+container is the same one, with the same start time. After the switch `/login` answers 200,
+`/api/health` answers ok, and the same look on port 3000 passes, again without a writing
+request.
+
+Rollback:
+
+```bash
+docker tag spacescans-web-frontend:rel-acd8b96 spacescans-web-frontend:latest
+docker compose up -d --no-build --no-deps frontend
+```
+
+then revert 1df6908 so that the next build does not bring it back.
