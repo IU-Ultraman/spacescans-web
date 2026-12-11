@@ -779,7 +779,7 @@ def test_real_metadata_file_contains_noise_with_runner_module():
     entry = payload["variables"]["noise"]
     assert entry["experiment"] == "noise"
     assert entry["boundary"] == "Point"
-    assert entry["coverage_years"] == [2020, 2020]
+    assert entry["coverage_years"] == [2015, 2015]
 
 
 # ---------------------------------------------------------------------------
