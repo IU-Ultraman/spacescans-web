@@ -313,8 +313,8 @@
       ],
       "role": "Gridded values",
       "sourceName": "Atmospheric Composition Analysis Group (ACAG), Washington University in St. Louis",
-      "sourceUrl": "https://sites.wustl.edu/acag/datasets/surface-pm2-5/",
-      "license": "Not stated for the North American V5.NA.05 product; ACAG states CC BY 4.0 for its global product only; redistribution not confirmed for this product: do not redistribute until ACAG confirms the licence. Cite the van Donkelaar et al. paper that the ACAG dataset page lists for V5.NA.05 / V5.NA.05.02.",
+      "sourceUrl": "https://www.satpm.org/v5-na-05",
+      "license": "CC BY 4.0, per the provider's V5.NA.05 page: \"Sat PM₂.₅ data V5.NA.05/V5.NA.05.02 are licensed under CC BY 4.0\"; redistribution allowed with attribution (CC BY 4.0). Cite the van Donkelaar et al. paper that the ACAG dataset page lists for V5.NA.05 / V5.NA.05.02.",
       "access": "public",
       "size": "about 27.36 GB on disk",
       "files": [
@@ -333,7 +333,7 @@
       "notes": [
         "No census boundary file needed — values are linked straight from each location's 270 m buffer onto the 0.01° grid (grid_weights); the template raster ACAG/C3/acag_template.tif ships with the repo.",
         "Both variants are required: the linkage derives each species' non-biomass share as plain minus FromBiomass.",
-        "Scriptable: `spacescans data fetch --dataset acag --accept-terms acag-v5na05` fetches the files one by one from the four WashU Box shares (the folder API rejects anonymous calls and 'download folder' is disabled); pipeline-data/ACAG/README.md documents the folder IDs.",
+        "Scriptable: `spacescans data fetch --dataset acag --accept-terms acag-v5na05` (spacescans 0.3.7 or later) lists ACAG's public S3 archive (bucket satpmdata, linked from the V5.NA.05 page of satpm.org) and fetches the files one by one; an interrupted file resumes. Earlier versions read four WashU Box shares, which answer HTTP 404 since December 2026.",
         "{dir} is PM25, BC, DUST, NH4, NO3, OM, SO4, SS for the plain surfaces and the same names with _bm for the FromBiomass ones.",
         "Years 2000–2023 are available upstream; 2013–2019 matches the app's other gridded sources."
       ]

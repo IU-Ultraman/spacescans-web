@@ -208,9 +208,10 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
             "ACAG/C3/acag_template.tif ships with the repo.",
             "Both variants are required: the linkage derives each species' non-biomass share as plain "
             "minus FromBiomass.",
-            "Scriptable: `spacescans data fetch --dataset acag --accept-terms acag-v5na05` fetches the files "
-            "one by one from the four WashU Box shares (the folder API rejects anonymous calls and 'download "
-            "folder' is disabled); pipeline-data/ACAG/README.md documents the folder IDs.",
+            "Scriptable: `spacescans data fetch --dataset acag --accept-terms acag-v5na05` (spacescans 0.3.7 "
+            "or later) lists ACAG's public S3 archive (bucket satpmdata, linked from the V5.NA.05 page of "
+            "satpm.org) and fetches the files one by one; an interrupted file resumes. Earlier versions "
+            "read four WashU Box shares, which answer HTTP 404 since December 2026.",
             "{dir} is PM25, BC, DUST, NH4, NO3, OM, SO4, SS for the plain surfaces and the same names with "
             "_bm for the FromBiomass ones.",
             "Years 2000–2023 are available upstream; 2013–2019 matches the app's other gridded sources.",
