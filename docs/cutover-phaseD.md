@@ -524,3 +524,79 @@ docker compose up -d --no-build --no-deps backend frontend
 
 then revert 6e57e86, 9556e97 and 332d6ae so that the next build does not bring 0.3.7 back. The
 ACAG card would then point at the Box shares again, which no longer answer.
+
+## Release upgrade (2026-12-14): spacescans 0.3.8, FAQSD from the project mirror
+
+On the author's go-ahead (2026-12-14: upgrade the live app to 0.3.8) the live backend and
+frontend moved to the builds of f1fc1fa: the backend from 1700c376e490 (6e57e86, spacescans
+0.3.7) to f0457b1ad105, the frontend from 32b1b797518f to 9570cccab774.
+
+spacescans 0.3.8 downloads EPA FAQSD from the project's OneDrive mirror: seven yearly archives
+for 2013–2019 (6.6 GB, 23.3 GB extracted) instead of 14 files from EPA's server, which streams
+at about 0.25 MB/s and cannot resume. The years, the files and every linked value are
+unchanged (each archive holds EPA's two files of its year, byte for byte). No terms need
+accepting, and `--accept-terms epa-faqsd` is still accepted; `spacescans data import` still
+places EPA's `.txt.gz`. No linkage code, config template or catalog entry changed between 0.3.7
+and 0.3.8.
+
+f1fc1fa moves `SPACESCANS_REF` to 698e927, the 0.3.8 release commit, with DOCKER.md's example,
+and regenerates the Data Setup cards from 0.3.8's manifest; only the FAQSD card changes: its
+source, size and files are now the seven archives. The generator learned datasets with several
+archives: the fetch command names the dataset key (`scripts/fetch_distribution.sh faqsd` fetches
+all seven) and the extract command loops over every archive instead of naming the first. FAQSD's
+notes say the files come from the mirror from 0.3.8 and keep EPA as the by-hand route.
+`test_data_sources_generated` accepts a fetch command that names the artifact's dataset key.
+Nothing on the volume changes format.
+
+Checked before the switch:
+- The candidate backend `spacescans-web-backend:rel-f1fc1fa` (f0457b1ad105) reports spacescans
+  0.3.8 installed from commit 698e927, FAQSD as a mirror dataset with seven archives, the year
+  2015 for `noise`, the `workers` and `windows` flags, 208 ontology concepts and all 49
+  `constraints.txt` pins; its catalog copy is byte-identical to the package's. Its pip and conda
+  package lists equal those of the live image 1700c376e490 apart from spacescans. The candidate
+  frontend `spacescans-web-frontend:rel-f1fc1fa` (9570cccab774) was built with
+  `NEXT_PUBLIC_API_URL` from `.env`; its bundle carries the new FAQSD card (the seven archive
+  names and `scripts/fetch_distribution.sh faqsd`), no longer the `--accept-terms epa-faqsd`
+  note, and points at `localhost:8000` and nowhere at port 8200. Both were built from a
+  `git archive` of the commit; the backend build took 17 s (the five hours of the 0.3.7 build
+  did not recur).
+- The web backend suite inside the candidate image with the compose mounts: 655 passed in the
+  image's own `/app` (7 skipped); the five repository-layout tests fail there by design. With
+  the repository (the same `git archive`) mounted: 64 passed, 1 skipped
+  (`test_requirements_pin_resolves`, which needs a locally built wheel), among them the
+  generator's tests (the committed cards are what 0.3.8 generates; the fetch wrapper lists the
+  manifest's artifacts).
+- A rehearsal on a copy of the live volume (1.1 GB; 7 accounts, 43 tasks), the candidate
+  backend on port 8200 with the data root read-only; the copy was deleted afterwards: every
+  account's 44 tasks (the 43 and the rehearsal's smoke task) and 33 results read through the
+  candidate's API, with tokens signed by the rehearsal's own key, without a failed request; as
+  `paper-figures`, the year 2015 for `noise`, the endpoints of its finished tasks, and a noise
+  task on the package README's cohort that finished in 10 s with the package's own values.
+- The 5 registered datasets on the volume load with the candidate's code and are ready (the
+  live volume mounted read-only).
+
+Switched at 13:22 EST with no task running or queued and no pipeline process in the live
+container (task folders: 30 finished, 2 partial, 1 cancelled, 10 not started): both candidates
+tagged `latest`, then `docker compose up -d --no-build --no-deps backend frontend`. After the
+switch: `/api/health` answers ok; PID 1 is `docker-init`; spacescans 0.3.8 with
+`SPACESCANS_PIPELINE_WORKERS=4`, the `workers` and `windows` flags and FAQSD from the mirror;
+the frontend answers on `/`, `/login` and `/signup`, its bundle points at `localhost:8000`, and
+the Data Setup page serves the new FAQSD card. Live smoke as `paper-figures`: the same noise
+task (task `15d93217`, kept in that account as `smoke-0.3.8-20261214-1322`; the check script
+first named it with the 0.3.7 prefix, and it was renamed) finished in 10 s with the expected
+values, and the endpoints of the account's earlier finished tasks answer.
+
+Rollback readability: the 0.3.7 image (`rel-6e57e86`), on a copy of the volume taken after the
+switch, reads all 44 tasks and 33 results, the 0.3.8 smoke task among them, without a failed
+request.
+
+Rollback to 0.3.7:
+
+```bash
+docker tag spacescans-web-backend:rel-6e57e86 spacescans-web-backend:latest
+docker tag spacescans-web-frontend:rel-6e57e86 spacescans-web-frontend:latest
+docker compose up -d --no-build --no-deps backend frontend
+```
+
+then revert f1fc1fa so that the next build does not bring 0.3.8 back. The FAQSD card would
+then describe EPA's server again, which still works but streams slowly.
