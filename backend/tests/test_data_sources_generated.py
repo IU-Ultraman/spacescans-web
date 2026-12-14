@@ -43,12 +43,16 @@ def test_every_mirrored_dataset_has_a_card_and_every_variable_is_reachable():
     served = {v for c in cards for v in c["variableKeys"]}
     assert served == set(manifest.variables), served ^ set(manifest.variables)
     # Every artifact that is on the mirror is fetchable from some card, unless this repository
-    # ships it under pipeline-data/ (its card says so instead of giving a fetch command).
+    # ships it under pipeline-data/ (its card says so instead of giving a fetch command). A
+    # command names the artifact, or the dataset key of a dataset with several archives (FAQSD,
+    # one per year), which the wrapper turns into all of that dataset's archives.
     fetchable = {c.get("fetch") or c.get("fetchCmd") for c in cards} - {None}
+    targets = {cmd.rsplit(" ", 1)[-1] for cmd in fetchable}
     for name, art in manifest.artifacts.items():
         shipped = art.kind == "bare" and (_WEB_ROOT / "pipeline-data" / art.dest / name).is_file()
         if art.available and not shipped:
-            assert any(cmd.endswith(" " + name) for cmd in fetchable), name
+            owners = {k for k, ds in manifest.datasets.items() if name in ds.artifacts}
+            assert name in targets or owners & targets, name
     # Sizes and hashes come from the manifest, not from prose.
     county = next(c for c in data["selfServe"] if c["key"] == "county-boundaries")
     art = manifest.artifacts["county_boundaries_v1.tar.gz"]

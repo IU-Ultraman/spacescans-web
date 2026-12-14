@@ -227,11 +227,17 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
             {"name": "{year}_pm25_daily_average.txt",
              "note": "one per year; download the .txt.gz and gunzip"},
         ],
+        "size": "7 archives, one per year: 6.6 GB (23.3 GB extracted)",
+        "fileNote": ("one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; "
+                     "sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"),
         "notes": [
             "Needs the 2010 Census Tract boundaries (TRACT/C3) — the same tract weight table Food Access "
             "uses, and a cohort that has run either gets the other's rasterization from cache.",
-            "Scriptable: `spacescans data fetch --dataset faqsd --accept-terms epa-faqsd`, or by hand from "
-            "https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz",
+            "From spacescans 0.3.8 the files come from the project's OneDrive folder: "
+            "`spacescans data fetch --dataset faqsd` downloads the seven archives (resumable, no terms to "
+            "accept). By hand from EPA instead (slow, no resume): "
+            "https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz, "
+            "gunzipped into FAQSD/C4/ under the names EPA publishes.",
             "EPA switched header styles between years (FIPS/value vs Loc_Label1/Prediction, and two date "
             "formats); the reader takes columns by position and parses both date styles, so keep the files "
             "exactly as published.",
@@ -358,10 +364,15 @@ def self_serve_card(manifest: Manifest, key: str, ds_key: str, prose: dict[str, 
         card["files"] = [{"name": a.name, "note": prose.get("fileNote", MIRROR_FILE_NOTE)} for a in arts]
         card["placeDir"] = place_dirs(ds, arts, prose.get("layout"))
         card["notes"] = list(prose.get("notes", [])) + ([MACOS_NOTE] if tars else [])
-        if tars:
+        if len(tars) == 1:
             card["extract"] = EXTRACT_CMD.format(name=tars[0].name)
-        if any(a.available for a in arts):
-            card["fetch"] = f"{FETCH_SCRIPT} {arts[0].name}"
+        elif tars:   # one archive per year (FAQSD): the same command for each
+            names = " ".join(a.name for a in tars)
+            each = EXTRACT_CMD.format(name='"$f"')
+            card["extract"] = f"for f in {names}; do {each}; done"
+        available = [a for a in arts if a.available]
+        if available:   # the wrapper takes a dataset key too, which fetches all of its archives
+            card["fetch"] = f"{FETCH_SCRIPT} {available[0].name if len(available) == 1 else ds_key}"
     else:
         card["size"] = prose.get("size") or estimate_text(ds)
         card["files"] = list(prose.get("files", []))

@@ -346,19 +346,39 @@
         "faqsd"
       ],
       "role": "Exposure values",
-      "sourceName": "US EPA, Fused Air Quality Surfaces Using Downscaling (FAQSD), via RSIG",
-      "sourceUrl": "https://www.epa.gov/hesc/rsig-related-downloadable-data-files#faqsd",
+      "sourceName": "Deployer-distributed archive (OneDrive)",
+      "sourceUrl": "https://indiana-my.sharepoint.com/:f:/g/personal/xai_iu_edu/IgDZCqTyHu9yQLgJdoSpy3SoAbF0Yw5qXC8DuHuDamBnhwI?e=22P4ck",
       "license": "US federal public domain; redistribution allowed. Credit the US EPA (FAQSD downscaler outputs, RSIG).",
       "access": "public",
-      "size": "about 6.50 GB to download, 23.33 GB on disk",
+      "size": "7 archives, one per year: 6.6 GB (23.3 GB extracted)",
       "files": [
         {
-          "name": "{year}_ozone_daily_8hour_maximum.txt",
-          "note": "one per year; download the .txt.gz and gunzip"
+          "name": "faqsd_2013_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
         },
         {
-          "name": "{year}_pm25_daily_average.txt",
-          "note": "one per year; download the .txt.gz and gunzip"
+          "name": "faqsd_2014_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2015_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2016_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2017_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2018_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2019_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
         }
       ],
       "placeDir": [
@@ -366,9 +386,12 @@
       ],
       "notes": [
         "Needs the 2010 Census Tract boundaries (TRACT/C3) — the same tract weight table Food Access uses, and a cohort that has run either gets the other's rasterization from cache.",
-        "Scriptable: `spacescans data fetch --dataset faqsd --accept-terms epa-faqsd`, or by hand from https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz",
-        "EPA switched header styles between years (FIPS/value vs Loc_Label1/Prediction, and two date formats); the reader takes columns by position and parses both date styles, so keep the files exactly as published."
-      ]
+        "From spacescans 0.3.8 the files come from the project's OneDrive folder: `spacescans data fetch --dataset faqsd` downloads the seven archives (resumable, no terms to accept). By hand from EPA instead (slow, no resume): https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz, gunzipped into FAQSD/C4/ under the names EPA publishes.",
+        "EPA switched header styles between years (FIPS/value vs Loc_Label1/Prediction, and two date formats); the reader takes columns by position and parses both date styles, so keep the files exactly as published.",
+        "The two --exclude flags drop macOS metadata files the archive was packed with — harmless, but GNU tar (Linux) would otherwise write one junk ._file per real file."
+      ],
+      "extract": "for f in faqsd_2013_v1.tar.gz faqsd_2014_v1.tar.gz faqsd_2015_v1.tar.gz faqsd_2016_v1.tar.gz faqsd_2017_v1.tar.gz faqsd_2018_v1.tar.gz faqsd_2019_v1.tar.gz; do tar --exclude='._*' --exclude='.DS_Store' -xzf \"$f\" -C pipeline-data/; done",
+      "fetch": "scripts/fetch_distribution.sh faqsd"
     }
   ],
   "preset": [
