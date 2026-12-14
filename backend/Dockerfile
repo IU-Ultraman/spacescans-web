@@ -55,7 +55,7 @@ RUN grep -vi "^spacescans" requirements.txt > /tmp/req.txt \
 #    SPACESCANS_REF to pull a newer release. The pandas / pyarrow pins are
 #    repeated so the resolver cannot move them while installing the extras, and
 #    constraints.txt holds the extras' dependencies to the tested versions.
-ARG SPACESCANS_REF=698e92726e0c3859f75c5c5f6b9ae4609960845c
+ARG SPACESCANS_REF=b4d608b40b42dd3be175111a33012c5014d508b8
 RUN python -m pip install --no-cache-dir -c constraints.txt \
     "pandas==3.0.5" "pyarrow==26.0.0" \
     "spacescans[geo,rda,hdf4,nc] @ git+https://github.com/IU-Ultraman/spacescans.git@${SPACESCANS_REF}"
