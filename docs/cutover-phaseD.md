@@ -600,3 +600,78 @@ docker compose up -d --no-build --no-deps backend frontend
 
 then revert f1fc1fa so that the next build does not bring 0.3.8 back. The FAQSD card would
 then describe EPA's server again, which still works but streams slowly.
+
+## Release upgrade (2026-12-14): spacescans 0.3.9, later years for five sources
+
+On the author's go-ahead (2026-12-14) the live backend and frontend moved to the builds of
+60d3d5b: the backend from f0457b1ad105 (f1fc1fa, spacescans 0.3.8) to aa2c14d2acf3, the frontend
+from 9570cccab774 to 6109489c7a80.
+
+spacescans 0.3.9 links later years of five catalog sources: EPA FAQSD Air Quality 2013–2022, ACAG
+PM2.5 Composition 2013–2023, TEMIS UV Exposure 2013–2025, VIIRS Nighttime Lights 2013–2021 and the
+Neighborhood Deprivation Index 2012–2022 (each was linked for 2013–2019; the index's catalog entry
+already said 2012–2022). A run reads only the years a cohort's episodes overlap, and TEMIS years
+added to the raw archive are converted to parquet by the next run. Unlike 0.3.8, this release
+changes catalog entries, five linkage templates and linkage code, so three things moved together:
+
+- 37fc5a2: the app's copies of the package's catalog (`backend/app/data/variable_metadata.json`)
+  and of five `configs/c4` templates, and the Data Setup cards regenerated from 0.3.9's manifest
+  (FAQSD ten archives, ACAG through 2023, TEMIS through 2025, VIIRS nine files).
+- 60d3d5b: `SPACESCANS_REF` to b4d608b, the 0.3.9 release commit, with DOCKER.md's example.
+- The data folder: the later years were added before the switch, files only added (FAQSD 6 files,
+  2020–2022 on 2010 census tracts under the standard names; ACAG 1,664; TEMIS 24 year folders;
+  VIIRS 2). spacescans 0.3.8 accepts a folder that already holds them, so the live app kept all
+  eleven variables usable in between. A data folder with only 2013–2019 is incomplete for FAQSD,
+  ACAG, TEMIS and VIIRS under 0.3.9, which then refuses those sources.
+
+`configs/` is mounted into the backend and compared with the packaged templates at start-up, so
+the live folder was fast-forwarded to 60d3d5b in the same step as the images, with no restart of
+the old backend in between.
+
+Checked before the switch:
+- The candidate backend `spacescans-web-backend:rel-60d3d5b` reports spacescans 0.3.9 installed
+  from commit b4d608b, the five sources' new years, the year 2015 for `noise`, FAQSD as a mirror
+  dataset with ten archives, the `workers` and `windows` flags, 208 ontology concepts and all 49
+  `constraints.txt` pins; its catalog copy is byte-identical to the package's. Its pip and conda
+  package lists equal those of the live image f0457b1ad105 apart from spacescans. With the live
+  data folder mounted read-only it finds all eleven variables usable. The candidate frontend
+  `spacescans-web-frontend:rel-60d3d5b` was built with `NEXT_PUBLIC_API_URL` from `.env`; its
+  bundle carries the new cards, no longer the seven-archive text, and points at `localhost:8000`.
+  Both were built from a `git archive` of the commit (backend 32 s, frontend 50 s).
+- The web backend suite inside the candidate image with the new configs: 655 passed (7 skipped);
+  the five repository-layout tests fail there by design. With the repository mounted: 64 passed,
+  1 skipped.
+- A rehearsal on a copy of the live volume (1.1 GB; 7 accounts, 44 tasks), the candidate on port
+  8200 with the new configs and the data folder read-only; the copy was deleted afterwards: the
+  API reports the new years; every account's 46 tasks (the 44 and the rehearsal's two) and 35
+  results read without a failed request; a noise task on the package README's cohort finished in
+  20 s with the package's values; a later-years task (the deprivation index and TEMIS, one
+  location, four episodes from 2019-07 to 2025-12) finished in 140 s with the values checked
+  against the raw files beforehand, the index empty for 2024–2025 where it ends.
+
+Switched at 18:15 EST with no task running or queued and no pipeline process in the live
+container (task folders: 31 finished, 2 partial, 1 cancelled, 10 not started): the live folder
+fast-forwarded to 60d3d5b, both candidates tagged `latest`, then
+`docker compose up -d --no-build --no-deps backend frontend`. After the switch: `/api/health`
+answers ok; PID 1 is `docker-init`; spacescans 0.3.9 with `SPACESCANS_PIPELINE_WORKERS=4`; the
+eleven variables usable; the frontend answers on `/`, `/login` and `/signup` and serves the new
+cards. Live smoke as `paper-figures`: the noise task (`smoke-0.3.9-…`) finished in 15 s and the
+later-years task (`smoke-0.3.9-later-years-…`) in 216 s, both with the expected values; that
+second run converted the TEMIS years 2020–2025 to parquet in the data folder (52 files now, four
+variables by thirteen years). The endpoints of the account's earlier finished tasks answer.
+
+Rollback readability: the 0.3.8 image (`rel-f1fc1fa`) with the configs of f1fc1fa, on a copy of
+the volume taken after the switch, starts with the extended data folder and reads all 46 tasks
+and 35 results, the two 0.3.9 smoke tasks among them, without a failed request.
+
+Rollback to 0.3.8 (the images and the configs together):
+
+```bash
+git checkout f1fc1fa -- configs backend/app/data/variable_metadata.json
+docker tag spacescans-web-backend:rel-f1fc1fa spacescans-web-backend:latest
+docker tag spacescans-web-frontend:rel-f1fc1fa spacescans-web-frontend:latest
+docker compose up -d --no-build --no-deps backend frontend
+```
+
+then revert 37fc5a2 and 60d3d5b so that the next build does not bring 0.3.9 back. The later-year
+files in the data folder can stay: 0.3.8 ignores them.
