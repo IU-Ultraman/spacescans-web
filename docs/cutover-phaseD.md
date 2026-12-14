@@ -442,3 +442,85 @@ docker compose up -d --no-build --no-deps frontend
 ```
 
 then revert 1df6908 so that the next build does not bring it back.
+
+## Release upgrade (2026-12-13): spacescans 0.3.7, ACAG from its S3 archive
+
+On the author's go-ahead (2026-12-13: switch the live app to 0.3.7) the live backend and
+frontend moved to the builds of 6e57e86: the backend from 40827499d818 (acd8b96, spacescans
+0.3.6) to 1700c376e490, the frontend from 7897c0752d12 (1df6908) to 32b1b797518f.
+
+spacescans 0.3.7 fixes the ACAG download: ACAG moved its North American archive from four WashU
+Box shared folders, which answered HTTP 404 on 2026-12-11, to a public S3 bucket (`satpmdata`)
+linked from the V5.NA.05 page of satpm.org, and `fetch` reads it with a new `s3` download
+method. The catalog gives NPS Soundscape Noise (`noise`) the year 2015 (it said 2020); the
+rasters, the linkage and every linked value are unchanged. ACAG's licence is CC BY 4.0, after
+the provider's V5.NA.05 page. No linkage code changed between 0.3.6 and 0.3.7 (the source diff
+is the catalog entry, the data manifest and its schema, and the download code), and no config
+template changed.
+
+The web commits: 332d6ae updates the backend's catalog copy (`variable_metadata.json`, `noise`
+2015) and its test; 9556e97 moves `SPACESCANS_REF` to 995ba69, the 0.3.7 release commit, and
+DOCKER.md's example; 6e57e86 regenerates the Data Setup cards from 0.3.7's manifest, so the
+ACAG card names the S3 archive, the V5.NA.05 page and CC BY 4.0. `constraints.txt` is as
+before. Nothing on the volume changes format, and earlier tasks are not touched.
+
+Checked before the switch:
+- The candidate backend `spacescans-web-backend:rel-6e57e86` (1700c376e490) reports spacescans
+  0.3.7 installed from commit 995ba69, the year 2015 for `noise`, the `workers` and `windows`
+  flags, 208 ontology concepts and all 49 `constraints.txt` pins. Its catalog copy is
+  byte-identical to the package's catalog, and the 25 packaged config templates to `configs/`.
+  Its pip and conda package lists equal those of the live image 40827499d818 apart from
+  spacescans: 66 other pip entries and 198 conda packages at the same versions. The candidate
+  frontend `spacescans-web-frontend:rel-6e57e86` (32b1b797518f) was built with
+  `NEXT_PUBLIC_API_URL` from `.env`; its bundle names the S3 archive and no longer the Box
+  shares, and points at `localhost:8000` and nowhere at port 8200. Both were built from a
+  `git archive` of the commit.
+- The web backend suite inside the candidate image with the compose mounts: 655 passed in the
+  image's own `/app` (7 skipped); the five repository-layout tests fail there by design. With
+  the repository (the same `git archive`) mounted, four of them pass, among them
+  `test_committed_json_is_the_generator_output` (the committed cards are what 0.3.7's manifest
+  generates); the fifth, `test_requirements_pin_resolves`, skips because it needs a locally
+  built wheel (`requirements.txt` did not change, and the image installed from it). With
+  `test_datasets_registry_live.py`: 64 passed, 1 skipped. The 24 end-to-end tests marked
+  `integration` are deselected by `pytest.ini` and were not run; they exercise the linkage
+  code, which 0.3.7 does not change.
+- A rehearsal on a copy of the live volume (1.1 GB; 7 accounts, 42 tasks), the candidate
+  backend on port 8200 with the data root read-only; the copy was deleted afterwards:
+  - every account's tasks, read through the candidate's API with tokens signed by the
+    rehearsal's own key: the metadata, status and full log of all 43 tasks (the 42 and the
+    rehearsal's smoke task) answer; a log poll from the last record returns nothing for each of
+    the 33 with a log; the download, preview, histogram and map of all 32 results answer (28 at
+    episode level, 3 at participant level, 1 per window). No request failed;
+  - as the throwaway account `paper-figures`: the variable list gives `noise` the year 2015;
+    the task, preview, map, histogram and log endpoints of its 8 finished tasks answer; a noise
+    task on the package README's cohort (3 participants, 4 location episodes) at participant
+    level finished in 10 s with the values of the package's own link of that cohort, to six
+    decimals.
+- The 5 registered datasets on the volume load with the candidate's code and are ready (the
+  live volume mounted read-only). One belongs to `paper-figures`; four belong to user ids 999
+  and 9998, which have no account, so no one is shown them.
+
+Switched at 20:33 EST with no task running or queued and no pipeline process in the live
+container (task folders: 29 finished, 2 partial, 1 cancelled, 10 not started): both candidates
+tagged `latest`, then `docker compose up -d --no-build --no-deps backend frontend`. After the
+switch: `/api/health` answers ok; PID 1 is `docker-init`; spacescans 0.3.7 with
+`SPACESCANS_PIPELINE_WORKERS=4` and the `workers` and `windows` flags; the frontend answers on
+`/`, `/login` and `/signup`, its bundle points at `localhost:8000`, and the Data Setup page
+serves the new ACAG card. Live smoke as `paper-figures`: the same noise task (task `10b7c4a7`,
+kept in that account) finished in 10 s with the expected values, and the endpoints of the
+account's 8 earlier finished tasks answer.
+
+Rollback readability: the 0.3.6 image, on a copy of the volume taken after the switch, reads
+all 43 tasks and 32 results, the 0.3.7 smoke task among them, without a failed request; it
+lists `noise` with the year 2020, as 0.3.6 did.
+
+Rollback to 0.3.6:
+
+```bash
+docker tag spacescans-web-backend:rel-acd8b96 spacescans-web-backend:latest
+docker tag spacescans-web-frontend:rel-1df6908 spacescans-web-frontend:latest
+docker compose up -d --no-build --no-deps backend frontend
+```
+
+then revert 6e57e86, 9556e97 and 332d6ae so that the next build does not bring 0.3.7 back. The
+ACAG card would then point at the Box shares again, which no longer answer.
