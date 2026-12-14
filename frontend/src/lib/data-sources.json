@@ -247,7 +247,7 @@
     },
     {
       "key": "vnl",
-      "name": "VIIRS Nighttime Lights — VNL v2.1 (2013–2019)",
+      "name": "VIIRS Nighttime Lights — VNL v2.1 (2013–2021)",
       "usedBy": "Night-time lights exposure (grid)",
       "variableKeys": [
         "vnl"
@@ -257,11 +257,11 @@
       "sourceUrl": "https://eogdata.mines.edu/products/vnl/",
       "license": "CC BY 4.0, per EOG's licence document; redistribution allowed with attribution (CC BY 4.0). Credit the Earth Observation Group, Payne Institute for Public Policy, Colorado School of Mines, as the EOG licence requires, and cite Elvidge et al. 2021, Remote Sensing 13(5):922, for annual VNL v2.",
       "access": "account-required",
-      "size": "about 81.29 GB on disk",
+      "size": "about 104.52 GB on disk",
       "files": [
         {
           "name": "VNL_v21_npp_{year}_global_*.average_masked.dat.tif.gz",
-          "note": "one per year 2013–2019; choose the 'average_masked' variant"
+          "note": "one per year 2013–2021 (2021 is the last year of v2.1); choose the 'average_masked' variant"
         }
       ],
       "placeDir": [
@@ -275,7 +275,7 @@
     },
     {
       "key": "temis",
-      "name": "KNMI TEMIS UV — daily UV index / dose (2013–2019)",
+      "name": "KNMI TEMIS UV — daily UV index / dose (2013–2025)",
       "usedBy": "TEMIS UV exposure (grid)",
       "variableKeys": [
         "temis"
@@ -285,7 +285,7 @@
       "sourceUrl": "https://www.temis.nl/uvradiation/UVarchive.php",
       "license": "Free use with credits; redistribution not granted: neither the raw HDF files nor the converted parquet may be redistributed. Credit KNMI/ESA TEMIS (https://www.temis.nl/).",
       "access": "public",
-      "size": "about 31.58 GB on disk",
+      "size": "about 59.29 GB on disk",
       "files": [
         {
           "name": "{var}YYYYMMDD.hdf",
@@ -300,13 +300,13 @@
         "Native HDF-4 — install pyhdf (+ the system HDF4 library) to read it.",
         "Scriptable: `spacescans data fetch --dataset temis_uv_raw --accept-terms knmi-temis` downloads every day from the CloudFront mirror d1qb6yzwaaq4he.cloudfront.net/uvradiation/v2.0/{year}/{mm}/{var}YYYYMMDD.hdf",
         "Layout: one subfolder per variable, then per year.",
-        "The first run auto-converts the HDF archive to compact parquet (one-time, ~2 min); every later run reads parquet in seconds. No manual step needed.",
+        "The first run auto-converts the HDF archive to compact parquet (one-time, a few minutes); every later run reads parquet in seconds, and years added to the archive since are converted by the next run. No manual step needed.",
         "Data © KNMI/ESA (https://www.temis.nl/), used with credits; neither the raw HDFs nor the converted parquet are redistributed with this repo — each deployment downloads its own copy and converts locally."
       ]
     },
     {
       "key": "acag",
-      "name": "ACAG PM2.5 composition — V5.NA.05 biweekly (2013–2019)",
+      "name": "ACAG PM2.5 composition — V5.NA.05 biweekly (2013–2023)",
       "usedBy": "ACAG PM2.5 composition (grid)",
       "variableKeys": [
         "acag"
@@ -316,7 +316,7 @@
       "sourceUrl": "https://www.satpm.org/v5-na-05",
       "license": "CC BY 4.0, per the provider's V5.NA.05 page: \"Sat PM₂.₅ data V5.NA.05/V5.NA.05.02 are licensed under CC BY 4.0\"; redistribution allowed with attribution (CC BY 4.0). Cite the van Donkelaar et al. paper that the ACAG dataset page lists for V5.NA.05 / V5.NA.05.02.",
       "access": "public",
-      "size": "about 27.36 GB on disk",
+      "size": "about 44.19 GB on disk",
       "files": [
         {
           "name": "V5NA05.HybridPM25[.FromBiomass].xNorthAmerica.YYYYDDD-YYYYDDD.nc",
@@ -335,12 +335,12 @@
         "Both variants are required: the linkage derives each species' non-biomass share as plain minus FromBiomass.",
         "Scriptable: `spacescans data fetch --dataset acag --accept-terms acag-v5na05` (spacescans 0.3.7 or later) lists ACAG's public S3 archive (bucket satpmdata, linked from the V5.NA.05 page of satpm.org) and fetches the files one by one; an interrupted file resumes. Earlier versions read four WashU Box shares, which answer HTTP 404 since December 2026.",
         "{dir} is PM25, BC, DUST, NH4, NO3, OM, SO4, SS for the plain surfaces and the same names with _bm for the FromBiomass ones.",
-        "Years 2000–2023 are available upstream; 2013–2019 matches the app's other gridded sources."
+        "V5.NA.05 runs from 2000 to 2023, its last year; the catalog links 2013–2023."
       ]
     },
     {
       "key": "faqsd",
-      "name": "EPA FAQSD — daily ozone and PM2.5 by census tract (2013–2019)",
+      "name": "EPA FAQSD — daily ozone and PM2.5 by census tract (2013–2022)",
       "usedBy": "EPA FAQSD air quality (tract areal)",
       "variableKeys": [
         "faqsd"
@@ -350,7 +350,7 @@
       "sourceUrl": "https://indiana-my.sharepoint.com/:f:/g/personal/xai_iu_edu/IgDZCqTyHu9yQLgJdoSpy3SoAbF0Yw5qXC8DuHuDamBnhwI?e=22P4ck",
       "license": "US federal public domain; redistribution allowed. Credit the US EPA (FAQSD downscaler outputs, RSIG).",
       "access": "public",
-      "size": "7 archives, one per year: 6.6 GB (23.3 GB extracted)",
+      "size": "10 archives, one per year: 9.3 GB (33.6 GB extracted)",
       "files": [
         {
           "name": "faqsd_2013_v1.tar.gz",
@@ -379,6 +379,18 @@
         {
           "name": "faqsd_2019_v1.tar.gz",
           "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2020_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2021_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
+        },
+        {
+          "name": "faqsd_2022_v1.tar.gz",
+          "note": "one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"
         }
       ],
       "placeDir": [
@@ -386,11 +398,12 @@
       ],
       "notes": [
         "Needs the 2010 Census Tract boundaries (TRACT/C3) — the same tract weight table Food Access uses, and a cohort that has run either gets the other's rasterization from cache.",
-        "From spacescans 0.3.8 the files come from the project's OneDrive folder: `spacescans data fetch --dataset faqsd` downloads the seven archives (resumable, no terms to accept). By hand from EPA instead (slow, no resume): https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz, gunzipped into FAQSD/C4/ under the names EPA publishes.",
+        "From spacescans 0.3.8 the files come from the project's OneDrive folder: `spacescans data fetch --dataset faqsd` downloads the ten archives (resumable, no terms to accept). By hand from EPA instead (slow, no resume): https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz for 2013–2019 and the same names ending in _2010_census.txt.gz for 2020–2022, gunzipped into FAQSD/C4/ as {year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.",
+        "2020–2022 are EPA's files on 2010 census tracts (its default files for those years use 2020 tracts, which the catalog does not link); the archives hold them under the names of the earlier years.",
         "EPA switched header styles between years (FIPS/value vs Loc_Label1/Prediction, and two date formats); the reader takes columns by position and parses both date styles, so keep the files exactly as published.",
         "The two --exclude flags drop macOS metadata files the archive was packed with — harmless, but GNU tar (Linux) would otherwise write one junk ._file per real file."
       ],
-      "extract": "for f in faqsd_2013_v1.tar.gz faqsd_2014_v1.tar.gz faqsd_2015_v1.tar.gz faqsd_2016_v1.tar.gz faqsd_2017_v1.tar.gz faqsd_2018_v1.tar.gz faqsd_2019_v1.tar.gz; do tar --exclude='._*' --exclude='.DS_Store' -xzf \"$f\" -C pipeline-data/; done",
+      "extract": "for f in faqsd_2013_v1.tar.gz faqsd_2014_v1.tar.gz faqsd_2015_v1.tar.gz faqsd_2016_v1.tar.gz faqsd_2017_v1.tar.gz faqsd_2018_v1.tar.gz faqsd_2019_v1.tar.gz faqsd_2020_v1.tar.gz faqsd_2021_v1.tar.gz faqsd_2022_v1.tar.gz; do tar --exclude='._*' --exclude='.DS_Store' -xzf \"$f\" -C pipeline-data/; done",
       "fetch": "scripts/fetch_distribution.sh faqsd"
     }
   ],

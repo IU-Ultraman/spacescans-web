@@ -856,7 +856,7 @@ def test_real_metadata_file_contains_vnl_with_runner_module():
     entry = payload["variables"]["vnl"]
     assert entry["experiment"] == "vnl"
     assert entry["boundary"] == "Point"
-    assert entry["coverage_years"] == [2013, 2019]
+    assert entry["coverage_years"] == [2013, 2021]      # VNL v2.1 ends in 2021
     assert entry["value_cols"] == ["value"]
 
 
@@ -870,7 +870,7 @@ def test_real_metadata_file_contains_temis_with_runner_module():
     entry = payload["variables"]["temis"]
     assert entry["experiment"] == "temis"
     assert entry["boundary"] == "Point"
-    assert entry["coverage_years"] == [2013, 2019]
+    assert entry["coverage_years"] == [2013, 2025]
     assert entry["value_cols"] == ["uvddc", "uvdec", "uvdvc", "uvief"]
 
 

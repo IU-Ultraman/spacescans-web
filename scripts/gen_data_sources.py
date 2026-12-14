@@ -156,12 +156,12 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
         ],
     }),
     ("vnl", "vnl", {
-        "name": "VIIRS Nighttime Lights — VNL v2.1 (2013–2019)",
+        "name": "VIIRS Nighttime Lights — VNL v2.1 (2013–2021)",
         "usedBy": "Night-time lights exposure (grid)",
         "role": "Gridded values",
         "files": [
             {"name": "VNL_v21_npp_{year}_global_*.average_masked.dat.tif.gz",
-             "note": "one per year 2013–2019; choose the 'average_masked' variant"},
+             "note": "one per year 2013–2021 (2021 is the last year of v2.1); choose the 'average_masked' variant"},
         ],
         "notes": [
             "No census boundary file needed — values are linked straight from each location's 270 m "
@@ -171,7 +171,7 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
         ],
     }),
     ("temis", "temis_uv_raw", {
-        "name": "KNMI TEMIS UV — daily UV index / dose (2013–2019)",
+        "name": "KNMI TEMIS UV — daily UV index / dose (2013–2025)",
         "usedBy": "TEMIS UV exposure (grid)",
         "role": "Gridded values",
         "files": [
@@ -185,15 +185,16 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
             "Scriptable: `spacescans data fetch --dataset temis_uv_raw --accept-terms knmi-temis` downloads "
             "every day from the CloudFront mirror d1qb6yzwaaq4he.cloudfront.net/uvradiation/v2.0/{year}/{mm}/{var}YYYYMMDD.hdf",
             "Layout: one subfolder per variable, then per year.",
-            "The first run auto-converts the HDF archive to compact parquet (one-time, ~2 min); every later "
-            "run reads parquet in seconds. No manual step needed.",
+            "The first run auto-converts the HDF archive to compact parquet (one-time, a few minutes); every "
+            "later run reads parquet in seconds, and years added to the archive since are converted by the "
+            "next run. No manual step needed.",
             "Data © KNMI/ESA (https://www.temis.nl/), used with credits; neither the raw HDFs nor the "
             "converted parquet are redistributed with this repo — each deployment downloads its own copy "
             "and converts locally.",
         ],
     }),
     ("acag", "acag", {
-        "name": "ACAG PM2.5 composition — V5.NA.05 biweekly (2013–2019)",
+        "name": "ACAG PM2.5 composition — V5.NA.05 biweekly (2013–2023)",
         "usedBy": "ACAG PM2.5 composition (grid)",
         "role": "Gridded values",
         "files": [
@@ -214,11 +215,11 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
             "read four WashU Box shares, which answer HTTP 404 since December 2026.",
             "{dir} is PM25, BC, DUST, NH4, NO3, OM, SO4, SS for the plain surfaces and the same names with "
             "_bm for the FromBiomass ones.",
-            "Years 2000–2023 are available upstream; 2013–2019 matches the app's other gridded sources.",
+            "V5.NA.05 runs from 2000 to 2023, its last year; the catalog links 2013–2023.",
         ],
     }),
     ("faqsd", "faqsd", {
-        "name": "EPA FAQSD — daily ozone and PM2.5 by census tract (2013–2019)",
+        "name": "EPA FAQSD — daily ozone and PM2.5 by census tract (2013–2022)",
         "usedBy": "EPA FAQSD air quality (tract areal)",
         "role": "Exposure values",
         "files": [
@@ -227,17 +228,20 @@ SELF_SERVE: list[tuple[str, str, dict[str, Any]]] = [
             {"name": "{year}_pm25_daily_average.txt",
              "note": "one per year; download the .txt.gz and gunzip"},
         ],
-        "size": "7 archives, one per year: 6.6 GB (23.3 GB extracted)",
+        "size": "10 archives, one per year: 9.3 GB (33.6 GB extracted)",
         "fileNote": ("one per year; EPA's two files of that year and MANIFEST_faqsd_<year>_v1.txt inside; "
                      "sha256 and size in the spacescans data manifest (SHA256SUMS.txt in the OneDrive folder)"),
         "notes": [
             "Needs the 2010 Census Tract boundaries (TRACT/C3) — the same tract weight table Food Access "
             "uses, and a cohort that has run either gets the other's rasterization from cache.",
             "From spacescans 0.3.8 the files come from the project's OneDrive folder: "
-            "`spacescans data fetch --dataset faqsd` downloads the seven archives (resumable, no terms to "
+            "`spacescans data fetch --dataset faqsd` downloads the ten archives (resumable, no terms to "
             "accept). By hand from EPA instead (slow, no resume): "
-            "https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz, "
-            "gunzipped into FAQSD/C4/ under the names EPA publishes.",
+            "https://ofmpub.epa.gov/rsig/rsigserver?data/FAQSD/outputs/{year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.gz "
+            "for 2013–2019 and the same names ending in _2010_census.txt.gz for 2020–2022, gunzipped into "
+            "FAQSD/C4/ as {year}_{pm25_daily_average|ozone_daily_8hour_maximum}.txt.",
+            "2020–2022 are EPA's files on 2010 census tracts (its default files for those years use 2020 "
+            "tracts, which the catalog does not link); the archives hold them under the names of the earlier years.",
             "EPA switched header styles between years (FIPS/value vs Loc_Label1/Prediction, and two date "
             "formats); the reader takes columns by position and parses both date styles, so keep the files "
             "exactly as published.",
